@@ -17,10 +17,16 @@ from lib.downloader import shorten_title
 
 
 def save_csv(year):
-    """
-    write IJCAI papers' urls in one csv file
-    :param year: int, IJCAI year, such 2019
-    :return: peper_index: int, the total number of papers
+    """Collect IJCAI paper metadata and write its CSV cache.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+
+    Returns:
+        int | None: Number of paper records written, or None when collection cannot complete.
+
+    Raises:
+        ValueError: The requested conference/year is unsupported or the proceedings structure is invalid.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -459,14 +465,18 @@ def save_csv(year):
 
 def download_from_csv(
         year, save_dir, time_step_in_seconds=5, total_paper_number=None, downloader='IDM'):
-    """
-    download all IJCAI paper given year
-    :param year: int, IJCAI year, such 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param time_step_in_seconds: int, the interval time between two downlaod request in seconds
-    :param total_paper_number: int, the total number of papers that is going to download
-    :param downloader: str, the downloader to download, could be 'IDM' or 'Thunder', default to 'IDM'
-    :return: True
+    """Download IJCAI papers using the cached CSV metadata.
+
+    Main papers and bibliography files use the CSV downloader's main_paper directory; supplemental files use its
+    supplement directory. A group column adds category subdirectories.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        total_paper_number (int | None): Expected paper count for progress reporting; None leaves the total unspecified.
+            Defaults to None.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -491,14 +501,14 @@ if __name__ == '__main__':
     #     # time.sleep(2)
     #     download_from_csv(year, save_dir=f'..\\IJCAI_{year}',
     #     time_step_in_seconds=1)
-    year = 2024
-    # total_paper_number = 723
-    total_paper_number = save_csv(year)
+    year = 2026
+    total_paper_number = 972
+    # total_paper_number = save_csv(year)
     download_from_csv(
         year,
         save_dir=fr'E:\IJCAI_{year}',
-        time_step_in_seconds=5,
+        time_step_in_seconds=20,
         total_paper_number=total_paper_number,
-        downloader=None)
+        downloader='IDM')
 
     pass

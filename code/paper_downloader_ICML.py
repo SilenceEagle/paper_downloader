@@ -20,30 +20,29 @@ from lib.my_request import urlopen_with_retry
 def download_paper(year, save_dir, is_download_supplement=True,
                    time_step_in_seconds=5, downloader='IDM', source='pmlr',
                    proxy_ip_port=None, paper_types=None, start_page=1):
-    """
-    download all ICML paper and supplement files given year, restore in
-        save_dir/main_paper and save_dir/supplement
-    respectively
-    :param year: int, ICML year, such 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param is_download_supplement: bool, True for downloading supplemental
-        material
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        'Thunder', default to 'IDM'
-    :param source: str, source website, 'pmlr' or 'openreview'
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :param paper_types: str or list[str] or None, which paper groups to
-        download, e.g. 'regular' or ['oral', 'spotlight']. None (default)
-        means all groups of the year. Only effective when source is
-        'openreview'.
-    :param start_page: int, the initial downloading webpage number, e.g. 2
-        to resume from page 2. Default: 1. Only effective when source is
-        'openreview'.
-    :return: True
+    """Download ICML papers and available supplemental material.
+
+    PMLR uses main_paper and supplement subdirectories when supplements are enabled; otherwise its PDFs are saved
+    directly in save_dir. OpenReview uses separate paper-type directories, while older ICML website downloads are saved
+    directly in save_dir.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        is_download_supplement (bool): Download available supplemental material. Defaults to True.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        downloader (str | None): 'IDM' or None; None uses browser downloads for OpenReview and requests for other
+            sources. Defaults to 'IDM'.
+        source (str): Paper source: 'pmlr' or 'openreview'. Defaults to 'pmlr'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+        paper_types (str | list[str] | None): OpenReview types to download; None selects every configured type for the
+            year. Ignored for PMLR. Defaults to None.
+        start_page (int): First page in each OpenReview group; must be at least 1. Ignored for PMLR. Defaults to 1.
+
+    Raises:
+        AssertionError: source is neither 'pmlr' nor 'openreview'.
+        ValueError: The year, OpenReview paper type, or starting page is unsupported.
     """
     assert source in ['pmlr', 'openreview'], \
         f'only support source pmlr or openreview, but get {source}'
@@ -372,15 +371,17 @@ def download_paper(year, save_dir, is_download_supplement=True,
 
 
 def rename_downloaded_paper(year, source_path):
-    """
-    rename the downloaded ICML paper to {title}_ICML_2010.pdf and save to
-    source_path
-    :param year: int, year
-    :param source_path: str, whose structure should be
-        source_path/papers/pdf files (2010)
-                   /index.html       (2010)
-        source_path/icml2007_proc.html (2007)
-   :return:
+    """Rename archived ICML downloads using their paper titles and conference suffix.
+
+    For 2010, source_path contains index.html and papers/pdf files. For 2007, it contains icml2007_proc.html and the
+    files referenced by that index. Renamed files use the pattern {title}_ICML_{year}.pdf.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        source_path (str): Directory containing the downloaded papers and conference index files.
+
+    Raises:
+        ValueError: The source directory does not exist.
     """
     if not os.path.exists(source_path):
         raise ValueError(f'can not find {source_path}')

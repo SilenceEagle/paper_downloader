@@ -6,6 +6,15 @@ from bs4 import BeautifulSoup
 from .my_request import urlopen_with_retry
 
 def get_pdf_link_from_arxiv(abs_link, is_use_mirror=False):
+    """Find the PDF download URL on an arXiv abstract page.
+
+    Args:
+        abs_link (str): arXiv abstract page URL.
+        is_use_mirror (bool): Replace arxiv.org with the configured cn.arxiv.org mirror. Defaults to False.
+
+    Returns:
+        str | None: PDF URL, or None if the abstract page cannot be fetched.
+    """
     headers = {
         'User-Agent':
             'Mozilla/5.0 (Windows NT 6.1; WOW64; rv:23.0) '

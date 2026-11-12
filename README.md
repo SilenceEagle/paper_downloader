@@ -66,7 +66,7 @@ The number of papers that could be downloaded using this repo (also provide **Al
 | **2023/v24** |                                     2021                                     |                           527                           |                                                      --                                                      | [496](https://www.aliyundrive.com/s/CD3Kz9cxu1U)`l5m9` |                          170                           |              199              |                                          [2358+698](./sharelinks.md)                                           |                           --                            |                                                    2161+491                                                    | [90+284+1205](https://www.aliyundrive.com/s/PZ1Wann4B8A)`29sf` |                          1805                           |                          846                           |             397              |                       67+378+2773                       |                          112                          | [639](https://www.aliyundrive.com/s/fP52KxJEUE5)`mo78`+[74](https://www.aliyundrive.com/s/XZG992JqQfn)`nj80` |
 | **2024/v25** |                                     2581                                     |                           460                           |                                                    268+46                                                    |                          547                           |                          170                           |              264              |                                                    2716+773                                                    |                          2387                           |                                                       --                                                       |                          86+369+1810                           |                      144+191+2275                       |                          1048                          |             419              |                       61+326+3650                       |                          131                          |                                                   846+120                                                    |
 | **2025/v26** |                                     3028                                     |                           479                           |                                                     ---                                                      |                          583                           |                          182                           |              263              |                                                    2871+659                                                    |                           --                            |                                                    2701+765                                                    |                      208+373+3060+6+6+56                       |                      108+211+2967                       |                          1276                          |             308              |                       77+683+4515                       |                          163                          |                                                     929                                                      |
-| **2026/v27** |                                     2375                                     |                           644                           |                                                    18 Dec.                                                   |                       10+55+522                        |                          197                           |             12 Nov.           |                                                  4068+941+1168                                                 |                         13 Sep.                         |                                                     29 Sep.                                                    |                            225+5131                            |                        537+5809                         |                         21 Aug                         |             50               |                          13 Dec                         |                          210                          |                                                   831+191                                                    |
+| **2026/v27** |                                     2375                                     |                           644                           |                                                    18 Dec.                                                   |                       10+55+522                        |                          197                           |           22+72+593           |                                                  4068+941+1168                                                 |                          2831                           |                                                       --                                                       |                            225+5131                            |                        537+5809                         |                          972                           |             50               |                          13 Dec                         |                          210                          |                                                   831+191                                                    |
 
 </sup>
 </sub>
@@ -106,6 +106,33 @@ NOTE: all the shared papers' pdf files are collected from network, and the origi
    **Uesful tip**: [Disable the downloading popup pages of IDM would be better](https://github.com/SilenceEagle/paper_downloader/issues/17#issuecomment-773763300)
 
 2. Install [Chrome](https://www.google.com/chrome) [Needed for `ICLR`, `ICML`, some of `NIPS` and `CORL` papers]
+
+   OpenReview downloads for NeurIPS, ICLR, ICML, CoRL, and the generic entry point
+   use one shared workflow. Existing function arguments, paper filenames, and
+   conference/group destination directories are preserved.
+
+   - Browser startup prefers `undetected-chromedriver`. If the package is unavailable
+     or startup fails after profile recovery attempts, the workflow logs the reason
+     and falls back to ordinary Selenium. Website or PDF errors do not switch backends.
+   - For these OpenReview entry points, `downloader=None` downloads PDFs through the
+     active browser session and its cookies. `downloader='IDM'` submits downloads to
+     IDM as before. Paper downloads remain serial in the browser workflow.
+   - ChromeDriver is cached under `urls/chromedriver/`. Metadata and binary requests
+     have timeouts, progress output, and a mirror fallback.
+     Version detection reads the selected `chrome.exe` file rather than staged
+     update folders. UC and Selenium use that same executable and matching driver.
+     Version mismatch errors preserve the login profile; failed startup cleanup
+     allows time for Chrome processes to exit before retrying or falling back.
+   - The persistent `.openreview_chrome_profile` directory retains login information.
+     Another downloader or browser using that profile must be closed first; the
+     workflow does not terminate existing browser processes to take over the profile.
+   - Pagination is detected after the paper list loads. Groups without pagination,
+     resume pages, and pagination windows use the same workflow. An unreadable paper
+     list is attempted three times before the page is logged and skipped.
+   - Download errors are written to `log/download_err_log.txt` for each invocation;
+     a NeurIPS invocation aggregates errors across all selected groups.
+   
+
 3. Change the code block at the end of
    [code/paper_downloader_AAAI.py](./code/paper_downloader_AAAI.py)
 

@@ -19,27 +19,31 @@ MIN_VALID_FILE_SIZE = 10 * 1024  # 10 KB
 
 
 def is_valid_downloaded_file(file_path):
-    """
-    whether file_path exists and is large enough to be a real downloaded
-    file (tiny files are usually error pages from a failed download)
-    :param file_path: str, full file path
-    :return: bool
+    """Check whether a downloaded file exists and meets the minimum valid size.
+
+    Args:
+        file_path (str): Full pathname of the downloaded file to validate.
+
+    Returns:
+        bool: True if the file exists and is at least MIN_VALID_FILE_SIZE bytes long.
     """
     return os.path.exists(file_path) and \
         os.path.getsize(file_path) >= MIN_VALID_FILE_SIZE
 
 
 def shorten_title(name, head_words=2, tail_words=1):
-    """
-    shorten a slugified paper title (words joined by '-') to "first
-    head_words words...last tail_words words", e.g.
-    "prompt-optimization...reasoning", so the downloaded log stays compact.
-    :param name: str, the slugified paper title
-    :param head_words: int, how many words to keep at the beginning of the
-        title. Default: 2.
-    :param tail_words: int, how many words to keep at the end of the title.
-        Default: 1.
-    :return: str, the shortened title
+    """Abbreviate a slugified paper title for compact download progress messages.
+
+    For example, a long title can become 'prompt-optimization...reasoning'. Titles already short enough are returned
+    unchanged.
+
+    Args:
+        name (str): Original filename or slugified paper title.
+        head_words (int): Number of leading title words to retain. Defaults to 2.
+        tail_words (int): Number of trailing title words to retain. Defaults to 1.
+
+    Returns:
+        str: Abbreviated title retaining the requested leading and trailing words.
     """
     words = name.split('-')
     if len(words) <= head_words + tail_words:
@@ -49,22 +53,21 @@ def shorten_title(name, head_words=2, tail_words=1):
 
 def _download(urls, save_path, time_sleep_in_seconds=5, is_random_step=True,
               verbose=False, proxy_ip_port=None, cookies=None):
-    """
-    download file from given urls and save it to given path
-    :param urls: str, urls
-    :param save_path: str, full path
-    :param time_sleep_in_seconds: int, sleep seconds after call
-    :param is_random_step: bool, whether random sample the time step between two
-        adjacent download requests. If True, the time step will be sampled
-        from Uniform(0.5t, 1.5t), where t is the given time_step_in_seconds.
-        Default: True.
-    :param verbose: bool, whether to display time step information.
-        Default: False
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-    :param cookies: dict or None, cookies to send with the request, e.g. the
-        cookies of the logged-in browser session. Default: None.
-    :return: None
+    """Start a requests download thread and wait for the configured scheduling interval.
+
+    The download runs in a registered non-daemon thread. The scheduling delay does not wait for completion, and graceful
+    shutdown waits for registered download threads.
+
+    Args:
+        urls (str): URL of the file to download.
+        save_path (str): Full destination pathname of the downloaded file.
+        time_sleep_in_seconds (int | float): Delay after submitting a download, in seconds. Defaults to 5.
+        is_random_step (bool): Randomize each delay between 0.5 and 1.5 times the configured interval. Defaults to True.
+        verbose (bool): Print additional progress or diagnostic information. Defaults to False.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+        cookies (dict[str, str] | None): Cookies forwarded to the requests backend; None sends no explicit cookies.
+            Defaults to None.
     """
 
     # do not start new downloads after the first Ctrl+C
@@ -72,6 +75,14 @@ def _download(urls, save_path, time_sleep_in_seconds=5, is_random_step=True,
         return
 
     def __download(urls, save_path, proxy_ip_port, cookies):
+        """Stream a file with bounded HTTP retries and report download failures.
+
+        Args:
+            urls (str): URL of the file to download.
+            save_path (str): Full destination pathname of the downloaded file.
+            proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            cookies (dict[str, str] | None): Cookies forwarded to the requests backend; None sends no explicit cookies.
+        """
         head, tail = os.path.split(save_path)
         # debug
         # print(f'downloading {tail}')
@@ -156,20 +167,17 @@ def _download(urls, save_path, time_sleep_in_seconds=5, is_random_step=True,
 class Downloader(object):
     def __init__(self, downloader=None, is_random_step=True,
                  proxy_ip_port=None):
-        """
-        :param downloader: None or str, the downloader's name.
-            if downloader is None, 'request' will be used to
-            download files; if downloader is 'IDM', the
-            "Internet Downloader Manager" will be used to download
-            files; or a ValueError will be raised.
-        :param is_random_step: bool, whether random sample the time step between
-            two adjacent download requests. If True, the time step will be
-            sampled from Uniform(0.5t, 1.5t), where t is the given
-            time_step_in_seconds. Default: True.
-        :param proxy_ip_port: str or None, proxy server ip address with or without
-            protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-            (only useful for None|"request" downloader)
-            Default: None
+        """Configure a download backend, request proxy, and scheduling interval behavior.
+
+        Args:
+            downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to None.
+            is_random_step (bool): Randomize each delay between 0.5 and 1.5 times the configured interval. Defaults to
+                True.
+            proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+                Defaults to None.
+
+        Raises:
+            ValueError: downloader is neither None nor 'IDM' (case-insensitive).
         """
         super(Downloader, self).__init__()
         if downloader is not None and downloader.lower() not in ['idm']:
@@ -184,15 +192,17 @@ class Downloader(object):
         self.proxy_ip_port = proxy_ip_port
 
     def download(self, urls, save_path, time_sleep_in_seconds=5, cookies=None):
-        """
-        download file from given urls and save it to given path
-        :param urls: str, urls
-        :param save_path: str, full path
-        :param time_sleep_in_seconds: int, sleep seconds after call
-        :param cookies: dict or None, cookies to send with the request, e.g.
-            the cookies of the logged-in browser session. Only used by the
-            None|"request" downloader. Default: None.
-        :return: None
+        """Submit a file download to the configured backend.
+
+        Existing files that satisfy the minimum-size check are skipped. With the requests backend, the download runs in
+        a registered thread; IDM receives an external download request.
+
+        Args:
+            urls (str): URL of the file to download.
+            save_path (str): Full destination pathname of the downloaded file.
+            time_sleep_in_seconds (int | float): Delay after submitting a download, in seconds. Defaults to 5.
+            cookies (dict[str, str] | None): Cookies forwarded to the requests backend; None sends no explicit cookies.
+                Defaults to None.
         """
         # do not start new downloads after the first Ctrl+C
         if graceful_exit.is_stop_requested():

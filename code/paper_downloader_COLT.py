@@ -8,19 +8,17 @@ import lib.pmlr as pmlr
 
 
 def download_paper(year, save_dir, is_download_supplement=False, time_step_in_seconds=5, downloader='IDM'):
-    """
-    download all COLT paper and supplement files given year, restore in
-    save_dir/main_paper and save_dir/supplement
-    respectively
-    :param year: int, COLT year, such as 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param is_download_supplement: bool, True for downloading supplemental
-        material
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        'Thunder', default to 'IDM'
-    :return: True
+    """Download COLT papers and available supplemental material.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        is_download_supplement (bool): Download available supplemental material. Defaults to False.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+
+    Raises:
+        ValueError: The requested year or source has no configured proceedings URL.
     """
     COLT_year_dict = {
         2026: 336,

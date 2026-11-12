@@ -7,17 +7,22 @@ import urllib
 
 
 def get_proxy(ip_port: str):
-    """
-    setup proxy
-    :param ip_port: str, proxy server ip address without protocol prefix,
-        eg: "127.0.0.1:7890"
-    :return: proxy (instance of selenium.webdriver.common.proxy.Proxy)
-    Then the proxy could be to webdriver.Chrome:
-        capabilities = webdriver.DesiredCapabilities.CHROME
+    """Create a manual Selenium HTTP and HTTPS proxy configuration.
+
+    Args:
+        ip_port (str): Proxy host and port without a protocol prefix, such as '127.0.0.1:7890'.
+
+    Returns:
+        selenium.webdriver.common.proxy.Proxy: Manual HTTP and HTTPS proxy configuration.
+
+    Examples:
+        capabilities = webdriver.DesiredCapabilities.CHROME.copy()
+        proxy = get_proxy('127.0.0.1:7890')
         proxy.add_to_capabilities(capabilities)
         driver = webdriver.Chrome(
-            service=Service(ChromeDriverManager().install()),
-            desired_capabilities=capabilities)
+            service=Service(chromedriver_path),
+            desired_capabilities=capabilities,
+        )
     """
     proxy = Proxy()
     proxy.proxy_type = ProxyType.MANUAL
@@ -27,11 +32,13 @@ def get_proxy(ip_port: str):
 
 
 def set_proxy_4_urllib_request(ip_port: str):
-    """
-    setup proxy
-    :param ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-    :return: proxies, dict with keys "http" and "https" or None.
+    """Configure the process-wide urllib proxy and return its address mapping.
+
+    Args:
+        ip_port (str | None): Proxy address with an optional HTTP prefix; None leaves the opener unchanged.
+
+    Returns:
+        dict[str, str] | None: HTTP and HTTPS proxy mapping, or None when no address is supplied.
     """
     if ip_port is None:
         proxies = None
@@ -49,11 +56,13 @@ def set_proxy_4_urllib_request(ip_port: str):
 
 
 def get_proxy_4_requests(ip_port: str):
-    """
-    setup proxy
-    :param ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-    :return: proxies, dict with keys "http" and "https" or None.
+    """Build a requests-compatible HTTP and HTTPS proxy mapping.
+
+    Args:
+        ip_port (str | None): Proxy address with an optional HTTP prefix; None selects default networking.
+
+    Returns:
+        dict[str, str] | None: HTTP and HTTPS proxy mapping, or None when no address is supplied.
     """
     if ip_port is None:
         proxies = None

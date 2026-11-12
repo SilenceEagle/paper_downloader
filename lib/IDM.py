@@ -7,18 +7,17 @@ from lib import graceful_exit
 
 def download(urls, save_path, time_sleep_in_seconds=5, is_random_step=True,
              verbose=False):
-    """
-    download file from given urls and save it to given path
-    :param urls: str, urls
-    :param save_path: str, full path
-    :param time_sleep_in_seconds: int, sleep seconds after call
-    :param is_random_step: bool, whether random sample the time step between two
-        adjacent download requests. If True, the time step will be sampled
-        from Uniform(0.5t, 1.5t), where t is the given time_step_in_seconds.
-        Default: True.
-    :param verbose: bool, whether to display time step information.
-        Default: False
-    :return: None
+    """Submit a download URL and destination filename to Internet Download Manager.
+
+    The function starts the IDM command without waiting for the transfer to finish, then sleeps for the configured
+    scheduling interval.
+
+    Args:
+        urls (str): URL of the file to download.
+        save_path (str): Full destination pathname of the downloaded file.
+        time_sleep_in_seconds (int | float): Delay after submitting a download, in seconds. Defaults to 5.
+        is_random_step (bool): Randomize each delay between 0.5 and 1.5 times the configured interval. Defaults to True.
+        verbose (bool): Print additional progress or diagnostic information. Defaults to False.
     """
     # do not start new downloads after the first Ctrl+C
     if graceful_exit.is_stop_requested():

@@ -28,11 +28,11 @@ from lib.my_request import urlopen_with_retry
 
 
 def get_aaai_driver():
-    '''Create a headless Chrome driver for Cloudflare-protected AAAI pages.
+    """Create a headless Chrome driver for Cloudflare-protected AAAI pages.
 
     Returns:
         selenium.webdriver.Chrome: Configured Chrome driver.
-    '''
+    """
     print('starting headless Chrome for AAAI proceedings pages...')
     options = Options()
     options.add_argument('--headless=new')
@@ -66,7 +66,7 @@ def get_aaai_driver():
 
 
 def discover_aaai_track_urls(year, driver):
-    '''Discover issue URLs from an AAAI annual proceedings page.
+    """Discover issue URLs from an AAAI annual proceedings page.
 
     Args:
         year (int): Four-digit AAAI conference year.
@@ -77,7 +77,7 @@ def discover_aaai_track_urls(year, driver):
 
     Raises:
         ValueError: If the annual page contains no issue links.
-    '''
+    """
     proceeding_number = year - 1986
     annual_url = (
         f'https://aaai.org/proceeding/aaai-{proceeding_number:02d}-{year}/')
@@ -104,17 +104,20 @@ def discover_aaai_track_urls(year, driver):
 
 
 def get_track_urls(year, driver=None):
-    """
-    get all the technical tracks urls given AAAI proceeding year
+    """Collect the technical-track URLs for an AAAI proceedings year.
+
+    Reuse the cached archive metadata for older proceedings and discover issue URLs through Chrome for newer years.
+    A driver created inside this function is closed before returning; a supplied driver remains owned by the caller.
+
     Args:
-        year (int): AAAI proceeding year, such 2023
-        driver (selenium.webdriver.Chrome | None): Reusable Chrome driver for
-            automatic issue discovery. Default: None.
+        year (int): AAAI proceedings year.
+        driver (selenium.webdriver.Chrome | None): Browser to reuse for issue discovery; None creates a temporary
+            browser
+            when discovery requires one. Defaults to None.
 
     Returns:
-        dict : All the urls of technical tracks included in
-            the given AAAI proceeding. Keys are the tracks name-volume,
-            and values are the corresponding urls.
+        dict[str, str] | None: Mapping from track or issue names to URLs, or None if the year has no configured
+            proceedings.
     """
     # assert int(year) >= 2023, f"only support year >= 2023, but get {year}!!!"
     project_root_folder = os.path.abspath(
@@ -198,9 +201,10 @@ def get_track_urls(year, driver=None):
 
 
 def get_papers_of_track_ojs(track_url):
-    """
-    get all the papers' title, belonging track group name and download link.
+    """Get all the papers' title, belonging track group name and download link.
+
     the link should be hosted on https://ojs.aaai.org/
+
     Args:
         track_url (str): track url
 
@@ -257,9 +261,10 @@ def get_papers_of_track_ojs(track_url):
 
 
 def get_papers_of_track(track_url, driver=None):
-    """
-    get all the papers' title, belonging track group name and download link.
+    """Get all the papers' title, belonging track group name and download link.
+
     the link should be hosted on https://aaai.org/
+
     Args:
         track_url (str): track url
         driver (selenium.webdriver.Chrome | None): Reusable Chrome driver.
@@ -323,10 +328,13 @@ def get_papers_of_track(track_url, driver=None):
 
 
 def save_csv(year):
-    """
-    write AAAI papers' urls in one csv file
-    :param year: int, AAAI year, such 2019
-    :return: peper_index: int, the total number of papers
+    """Collect AAAI paper metadata and write its CSV cache.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+
+    Returns:
+        int: Number of paper records written.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -379,18 +387,20 @@ def save_csv(year):
 def download_from_csv(
         year, save_dir, time_step_in_seconds=5, total_paper_number=None,
         csv_filename=None, downloader='IDM'):
-    """
-    download all AAAI paper given year
-    :param year: int, AAAI year, such 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param total_paper_number: int, the total number of papers that is going to
-        download
-    :param csv_filename: None or str, the csv file's name, None means to use
-        default setting
-    :param downloader: str or None, downloader to use. Default: 'IDM'.
-    :return: True
+    """Download AAAI papers using the cached CSV metadata.
+
+    Main papers and bibliography files use the CSV downloader's main_paper directory; supplemental files use its
+    supplement directory. A group column adds category subdirectories.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        total_paper_number (int | None): Expected paper count for progress reporting; None leaves the total unspecified.
+            Defaults to None.
+        csv_filename (str | None): CSV pathname to read; None selects the default conference/year CSV file. Defaults to
+            None.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
     """
     postfix = f'AAAI_{year}'
     project_root_folder = os.path.abspath(

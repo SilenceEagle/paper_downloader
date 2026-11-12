@@ -13,21 +13,19 @@ from lib.openreview import download_papers_given_url_and_group_id
 def download_paper(
         year, save_dir, is_download_supplement=True, time_step_in_seconds=5, 
         source='pmlr', downloader='IDM'):
-    """
-    download all AISTATS paper and supplement files given year, restore in
-    save_dir/main_paper and save_dir/supplement
-    respectively
-    :param year: int, AISTATS year, such as 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param is_download_supplement: bool, True for downloading supplemental
-        material
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param source: str, the source of the papers, could be 'pmlr' or
-        'openreview', default to 'pmlr'
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        'Thunder', default to 'IDM'
-    :return: True
+    """Download AISTATS papers and available supplemental material.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        is_download_supplement (bool): Download available supplemental material. Defaults to True.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        source (str): Paper source: 'pmlr' or 'openreview'. Defaults to 'pmlr'.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+
+    Raises:
+        ValueError: The requested year or source has no configured proceedings URL.
+        AssertionError: source is neither 'pmlr' nor 'openreview'.
     """
     assert source in ['pmlr', 'openreview'], \
         f'only support source pmlr or openreview, but get {source}'
@@ -110,22 +108,21 @@ def download_paper(
 def download_aistats_poster_papers(save_dir, year, base_url=None, start_page=1,
                                 time_step_in_seconds=10, downloader='IDM',
                                 proxy_ip_port=None):
-    """
-    Download aistats poster papers from year 2026 from openreview.
-    :param save_dir: str, paper save path
-    :param year: int, aistats year, current only support year
-    :param base_url: str, paper website url
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Default: 1
-    :param time_step_in_seconds: int, the interval time between two downlaod
-        request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None. Default: 'IDM'
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download AISTATS poster papers from OpenReview.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2026: "tab-accept-poster",
@@ -157,22 +154,21 @@ def download_aistats_poster_papers(save_dir, year, base_url=None, start_page=1,
 def download_aistats_oral_papers(save_dir, year, base_url=None, start_page=1,
                                 time_step_in_seconds=10, downloader='IDM',
                                 proxy_ip_port=None):
-    """
-    Download aistats oral papers from year 2026 from openreview.
-    :param save_dir: str, paper save path
-    :param year: int, aistats year, current only support year
-    :param base_url: str, paper website url
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Default: 1
-    :param time_step_in_seconds: int, the interval time between two downlaod
-        request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None. Default: 'IDM'
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download AISTATS oral papers from OpenReview.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2026: "tab-accept-oral",
@@ -204,22 +200,21 @@ def download_aistats_oral_papers(save_dir, year, base_url=None, start_page=1,
 def download_aistats_spotlight_papers(save_dir, year, base_url=None, start_page=1,
                                 time_step_in_seconds=10, downloader='IDM',
                                 proxy_ip_port=None):
-    """
-    Download aistats spotlight papers from year 2026 from openreview.
-    :param save_dir: str, paper save path
-    :param year: int, aistats year, current only support year
-    :param base_url: str, paper website url
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Default: 1
-    :param time_step_in_seconds: int, the interval time between two downlaod
-        request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None. Default: 'IDM'
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download AISTATS spotlight papers from OpenReview.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2026: "tab-accept-spotlight",

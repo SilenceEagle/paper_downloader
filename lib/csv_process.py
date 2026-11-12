@@ -17,33 +17,32 @@ def download_from_csv(
         downloader='IDM', is_random_step=True, proxy_ip_port=None,
         max_length_filename=128
 ):
-    """
-    download paper, bibtex and supplement files and save them to
-        save_dir/main_paper and save_dir/supplement respectively
-    :param postfix: str, postfix that will be added at the end of papers' title
-    :param save_dir: str, paper and supplement material's save path
-    :param csv_file_path: str, the full path to csv file
-    :param is_download_main_paper: bool, True for downloading main paper
-    :param is_download_supplement: bool, True for downloading supplemental
-        material
-    :param time_step_in_seconds: int, the interval time between two downloading
-        request in seconds
-    :param total_paper_number: int, the total number of papers that is going to
-        download
-    :param downloader: str, the downloader to download, could be 'IDM' or None,
-        default to 'IDM'.
-    :param is_random_step: bool, whether random sample the time step between two
-        adjacent download requests. If True, the time step will be sampled
-        from Uniform(0.5t, 1.5t), where t is the given time_step_in_seconds.
-        Default: True.
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-        Default: None
-    :param max_length_filename: int or None, max filen name length. All the
-            files whose name length is not less than this will be renamed
-            before saving, the others will stay unchanged. None means
-            no limitation. Default: 128.
-    :return: True
+    """Download conference papers from the cached CSV metadata.
+
+    Main papers and bibliography files use the CSV downloader's main_paper directory; supplemental files use its
+    supplement directory. A group column adds category subdirectories.
+
+    Args:
+        postfix (str): Conference/year suffix appended to downloaded paper filenames.
+        save_dir (str): Destination directory for downloaded files.
+        csv_file_path (str): Path to the CSV file containing paper metadata and download URLs.
+        is_download_main_paper (bool): Download main paper PDFs. Defaults to True.
+        is_download_bib (bool): Download BibTeX files when the CSV contains a bibliography URL. Defaults to True.
+        is_download_supplement (bool): Download available supplemental material. Defaults to True.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        total_paper_number (int | None): Expected paper count for progress reporting; None leaves the total unspecified.
+            Defaults to None.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+        is_random_step (bool): Randomize each delay between 0.5 and 1.5 times the configured interval. Defaults to True.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+        max_length_filename (int): Filename length threshold used to shorten downloaded paper titles. Defaults to 128.
+
+    Returns:
+        bool: True after the requested processing or download submission completes.
+
+    Raises:
+        ValueError: The CSV metadata file does not exist.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -205,17 +204,18 @@ def download_from_csv(
 
 
 def short_name(name, max_length, verbose=False):
-    """
-    rename to shorter name
+    """Shorten a filename while retaining its conference suffix or extension.
+
+    Keep filenames shorter than the threshold unchanged. For longer names, retain the portion after the first underscore
+    when possible; if no underscore is present, retain the file extension.
+
     Args:
-        name (str): original name
-        max_length (int): max filen name length. All the
-            files whose name length is not less than this will be renamed
-            before saving, the others will stay unchanged. None means
-            no limitation.
-        verbose (bool): whether to print debug information. Default: False.
+        name (str): Original filename.
+        max_length (int): Filename length threshold used to truncate the title portion.
+        verbose (bool): Print renaming diagnostics. Defaults to False.
+
     Returns:
-        new_name (str): short name.
+        str: Original filename or its shortened replacement.
     """
     if len(name) < max_length:
         new_name = name

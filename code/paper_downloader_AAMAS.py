@@ -20,10 +20,16 @@ from lib.my_request import urlopen_with_retry
 
 
 def save_csv(year):
-    """
-    write AAMAS papers' urls in one csv file
-    :param year: int, AAMAS year, such 2023
-    :return: peper_index: int, the total number of papers
+    """Collect AAMAS paper metadata and write its CSV cache.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+
+    Returns:
+        int | None: Number of paper records written, or None when collection cannot complete.
+
+    Raises:
+        ValueError: The requested conference/year is unsupported or the proceedings structure is invalid.
     """
     conference = "AAMAS"
     project_root_folder = os.path.abspath(
@@ -271,26 +277,23 @@ def download_from_csv(
         year, save_dir, time_step_in_seconds=5, total_paper_number=None,
         csv_filename=None, downloader='IDM', is_random_step=True,
         proxy_ip_port=None):
-    """
-    download all AAMAS paper given year
-    :param year: int, AAMAS year, such as 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param total_paper_number: int, the total number of papers that is going to
-        download
-    :param csv_filename: None or str, the csv file's name, None means to use
-        default setting
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        'Thunder', default to 'IDM'
-    :param is_random_step: bool, whether random sample the time step between two
-        adjacent download requests. If True, the time step will be sampled
-        from Uniform(0.5t, 1.5t), where t is the given time_step_in_seconds.
-        Default: True.
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-        Default: None
-    :return: True
+    """Download AAMAS papers using the cached CSV metadata.
+
+    Main papers and bibliography files use the CSV downloader's main_paper directory; supplemental files use its
+    supplement directory. A group column adds category subdirectories.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        total_paper_number (int | None): Expected paper count for progress reporting; None leaves the total unspecified.
+            Defaults to None.
+        csv_filename (str | None): CSV pathname to read; None selects the default conference/year CSV file. Defaults to
+            None.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+        is_random_step (bool): Randomize each delay between 0.5 and 1.5 times the configured interval. Defaults to True.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
     """
     conference = "AAMAS"
     postfix = f'{conference}_{year}'

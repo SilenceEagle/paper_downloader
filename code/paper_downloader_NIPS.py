@@ -20,10 +20,13 @@ from lib.my_request import urlopen_with_retry
 
 
 def save_csv(year):
-    """
-    write nips papers' and supplemental material's urls in one csv file
-    :param year: int
-    :return: num_download: int, the total number of papers.
+    """Collect NIPS paper metadata and write its CSV cache.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+
+    Returns:
+        int: Number of paper records written.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -104,22 +107,24 @@ def save_csv(year):
 def download_from_csv(
         year, save_dir, is_download_mainpaper=True, is_download_supplement=True,
         time_step_in_seconds=5, total_paper_number=None, downloader='IDM'):
-    """
-    download all NIPS paper and supplement files given year, restore in
-    save_dir/main_paper and save_dir/supplement
-    respectively
-    :param year: int, NIPS year, such 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param is_download_mainpaper: boot, True for downloading main papers
-    :param is_download_supplement: bool, True for downloading supplemental
-        material
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param total_paper_number: int, the total number of papers that is going to
-        download
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        'Thunder', default to 'IDM'
-    :return: True
+    """Download NIPS papers using the cached CSV metadata.
+
+    Main papers and bibliography files use the CSV downloader's main_paper directory; supplemental files use its
+    supplement directory. A group column adds category subdirectories.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        is_download_mainpaper (bool): Legacy main-paper flag; the current wrapper does not forward it to the CSV
+            downloader. Defaults to True.
+        is_download_supplement (bool): Download available supplemental material. Defaults to True.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        total_paper_number (int | None): Expected paper count for progress reporting; None leaves the total unspecified.
+            Defaults to None.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+
+    Returns:
+        bool: True after the CSV downloader has submitted the selected downloads.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

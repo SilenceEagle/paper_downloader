@@ -13,24 +13,27 @@ from lib import graceful_exit
 def urlopen_with_retry(url, headers=dict(), retry_time=3, time_out=20,
                        raise_error_if_failed=True, proxy_ip_port=None,
                        ssl_context=None):
-    """
-    load content from url with given headers. Retry if error occurs.
+    """Fetch URL content with request headers and bounded retries.
+
     Args:
-        url (str): url.
-        headers (dict): request headers. Default: {}.
-        retry_time (int): max retry time. Default: 3.
-        time_out (int): time out in seconds. Default: 10.
-        raise_error_if_failed (bool): whether to raise error if failed.
-            Default: True.
-        proxy_ip_port(str|None): proxy server ip address with or without
-            protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-            Default: None
-        ssl_context(ssl.SSLContext|None): custom SSL context. Default: None,
-            which means the default verified context is used.
+        url (str): URL to fetch.
+        headers (dict[str, str]): HTTP request headers. Defaults to an empty dictionary.
+        retry_time (int): Maximum number of request attempts. Defaults to 3.
+        time_out (int | float): Timeout for each URL request, in seconds. Defaults to 20.
+        raise_error_if_failed (bool): Raise ValueError after all attempts fail instead of returning None. Defaults to
+            True.
+        proxy_ip_port (str | None): Proxy address with an optional protocol prefix; None leaves the urllib opener
+            unchanged.
+            Defaults to None.
+        ssl_context (ssl.SSLContext | None): Custom TLS context; None uses the default verified context. Defaults to
+            None.
 
     Returns:
-        content(str|None): url content. None will be returned if failed.
+        bytes | None: Response body, or None after exhausted retries when raise_error_if_failed is False.
 
+    Raises:
+        ValueError: All attempts fail and raise_error_if_failed is True.
+        SystemExit: A graceful stop is requested before a request attempt.
     """
     set_proxy_4_urllib_request(proxy_ip_port)
     req = urllib.request.Request(url=url, headers=headers)

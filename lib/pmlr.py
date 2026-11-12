@@ -15,21 +15,22 @@ import lib.graceful_exit as graceful_exit
 def download_paper_given_volume(
         volume, save_dir, postfix, is_download_supplement=True,
         time_step_in_seconds=5, downloader='IDM', is_random_step=True):
-    """
-    download main and supplement papers from PMLR.
-    :param volume: str, such as 'v1', 'r1'
-    :param save_dir: str, paper and supplement material's save path
-    :param postfix: str, the postfix will be appended to the end of papers' titles
-    :param is_download_supplement: bool, True for downloading supplemental material
-    :param time_step_in_seconds: int, the interval time between two downloading
-        requests in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or None,
-        Default: 'IDM'
-    :param is_random_step: bool, whether random sample the time step between two
-        adjacent download requests. If True, the time step will be sampled
-        from Uniform(0.5t, 1.5t), where t is the given time_step_in_seconds.
-        Default: True.
-    :return: True
+    """Download main papers and supplemental material from a PMLR volume.
+
+    When supplements are enabled, files are stored in save_dir/main_paper and save_dir/supplement. Otherwise paper PDFs
+    are saved directly in save_dir.
+
+    Args:
+        volume (str): PMLR volume identifier, such as 'v235' or 'r1'.
+        save_dir (str): Destination directory for downloaded files.
+        postfix (str): Conference/year suffix appended to downloaded paper filenames.
+        is_download_supplement (bool): Download available supplemental material. Defaults to True.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+        is_random_step (bool): Randomize each delay between 0.5 and 1.5 times the configured interval. Defaults to True.
+
+    Returns:
+        bool: True after the requested processing or download submission completes.
     """
     downloader = Downloader(
         downloader=downloader, is_random_step=is_random_step)

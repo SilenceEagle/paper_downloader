@@ -8,11 +8,11 @@ import shutil
 from tqdm import tqdm
 
 def unzipfile(zip_file, save_path):
-    """
-    unzip zip file to save_path
-    :param zipfile: str, zip file's full pathname.
-    :param save_path: str, the path store unzipped files.
-    :return: None
+    """Extract a ZIP archive into the destination directory.
+
+    Args:
+        zip_file (str): Full pathname of the ZIP archive to extract.
+        save_path (str): Destination directory for processed files.
     """
     zip_ref = zipfile.ZipFile(zip_file, 'r')
     zip_ref.extractall(save_path)
@@ -20,10 +20,14 @@ def unzipfile(zip_file, save_path):
 
 
 def get_potential_supp_pdf(path):
-    """
-    get all the potential supplemental pdf file pathname
-    :param path: str, the path of unzipped files
-    :return: supp_pdf_list, List of str, pdf files' full pathnames
+    """Find potential supplemental PDFs in a directory and up to two nested levels.
+
+    Args:
+        path (str): Directory to search for supplemental PDF files.
+
+    Returns:
+        list[os.DirEntry[str] | str]: Matching PDFs. Direct children are directory entries; nested matches are path
+            strings.
     """
     supp_pdf_list = [f for f in os.scandir(path) if f.name.endswith('.pdf')]
     if len(supp_pdf_list) == 0:
@@ -46,12 +50,15 @@ def get_potential_supp_pdf(path):
 
 
 def move_main_and_supplement_2_one_directory_with_group(main_path, supplement_path, supp_pdf_save_path):
-    """
-    unzip supplemental zip files to get the pdf files, copy and
-        rename them into given path(supp_pdf_save_path/group_name)
-    :param main_path: str, the main papers' path
-    :param supplement_path: str, the supplemental material 's path
-    :param supp_pdf_save_path: str, the supplemental pdf files' save path
+    """Extract and copy supplemental PDFs into destination subdirectories grouped by paper category.
+
+    Args:
+        main_path (str): Directory containing downloaded main papers.
+        supplement_path (str): Directory containing supplemental files or archives.
+        supp_pdf_save_path (str): Destination directory for extracted supplemental PDFs.
+
+    Raises:
+        ValueError: The main-paper or supplemental directory does not exist.
     """
     if not os.path.exists(main_path):
         raise ValueError(f'''can not open '{main_path}' !''')
@@ -141,12 +148,15 @@ def move_main_and_supplement_2_one_directory_with_group(main_path, supplement_pa
 
 
 def move_main_and_supplement_2_one_directory(main_path, supplement_path, supp_pdf_save_path):
-    """
-    unzip supplemental zip files to get the pdf files, copy and
-    rename them into given path(supp_pdf_save_path)
-    :param main_path: str, the main papers' path
-    :param supplement_path: str, the supplemental material's path
-    :param supp_pdf_save_path: str, the supplemental pdf files' save path
+    """Extract and copy supplemental PDFs into one destination directory.
+
+    Args:
+        main_path (str): Directory containing downloaded main papers.
+        supplement_path (str): Directory containing supplemental files or archives.
+        supp_pdf_save_path (str): Destination directory for extracted supplemental PDFs.
+
+    Raises:
+        ValueError: The main-paper or supplemental directory does not exist.
     """
     if not os.path.exists(main_path):
         raise ValueError(f'''can not open '{main_path}' !''')
@@ -236,12 +246,17 @@ def move_main_and_supplement_2_one_directory(main_path, supplement_path, supp_pd
 
 
 def merge_main_supplement(main_path, supplement_path, save_path, is_delete_ori_files=False):
-    """
-    merge the main paper and supplemental material into one single pdf file
-    :param main_path: str, the main papers' path
-    :param supplement_path: str, the supplemental material 's path
-    :param save_path: str, merged pdf files's save path
-    :param is_delete_ori_files: Bool, True for deleting the original main and supplemental material after merging
+    """Merge each main paper and its matching supplemental PDFs into one document.
+
+    Args:
+        main_path (str): Directory containing downloaded main papers.
+        supplement_path (str): Directory containing supplemental files or archives.
+        save_path (str): Destination directory for processed files.
+        is_delete_ori_files (bool): Delete the original main and supplemental PDFs after a successful merge. Defaults to
+            False.
+
+    Raises:
+        ValueError: The main-paper or supplemental directory does not exist.
     """
     if not os.path.exists(main_path):
         raise ValueError(f'''can not open '{main_path}' !''')
@@ -365,8 +380,8 @@ def merge_main_supplement(main_path, supplement_path, save_path, is_delete_ori_f
 
 def rename_2_short_name(src_path, save_path, target_max_length=128,
                         extension='pdf'):
-    """
-    rename file to short filename while remain the conference postfix
+    """Rename file to short filename while remain the conference postfix.
+
     Args:
         src_path (str): path that contains files directly.
         save_path (str): path to save the renamed files.
@@ -376,8 +391,9 @@ def rename_2_short_name(src_path, save_path, target_max_length=128,
             128.
         extension (str | None): only the files with this extension will be
             processed. None means all file will be processed. Default: 'pdf'.
+
     Returns:
-        None
+        None: Renamed files are written to save_path.
     """
     if not os.path.exists(src_path):
         raise ValueError(f'Path not found: {src_path}!')
@@ -419,8 +435,8 @@ def rename_2_short_name(src_path, save_path, target_max_length=128,
 
 def rename_2_short_name_within_group(src_path, save_path, target_max_length=128,
                         extension='pdf'):
-    """
-    rename file to short filename while remain the conference postfix
+    """Rename file to short filename while remain the conference postfix.
+
     Args:
         src_path (str): path that contains files:
             src_path/group_name/files
@@ -431,8 +447,9 @@ def rename_2_short_name_within_group(src_path, save_path, target_max_length=128,
             128.
         extension (str | None): only the files with this extension will be
             processed. None means all file will be processed. Default: 'pdf'.
+
     Returns:
-        None
+        None: Renamed files are written to save_path.
     """
     if not os.path.exists(src_path):
         raise ValueError(f'Path not found: {src_path}!')

@@ -13,6 +13,14 @@ import re
 
 
 def get_paper_name_link_from_url(url):
+    """Extract slugified chapter titles and PDF URLs from a Springer book page.
+
+    Args:
+        url (str): Source page or download URL.
+
+    Returns:
+        dict[str, str]: Mapping from slugified chapter titles to their PDF download URLs.
+    """
     headers = {
         'User-Agent':
             'Mozilla/5.0 (Windows NT 6.1; WOW64; rv:23.0) Gecko/20100101 Firefox/23.0'}

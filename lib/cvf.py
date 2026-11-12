@@ -11,16 +11,20 @@ from .my_request import urlopen_with_retry
 
 
 def get_paper_dict_list(url=None, content=None, group_name=None, timeout=10):
-    """
-    parse papers' title, link, supp link from content, and save in a list contains dictionaries with key "title",
-        "main link", "supplemental link" and "group"(optional, if group_name is not None),
-    :param url: str or None, url
-    :param content: None of object return by urlopen
-    :param group_name: str or None, the group name of the papers in given content
-    :param timeout: int, the timeout value for open url, default to 10
-    :return: paper_dict_list, list of dictionaries, that contains the dictionaries of papers with key "title",
-        "main link",  "supplemental link" and "group"(optional, if group_name is not None)
-        content, object return by urlopen
+    """Parse CVF paper metadata from a proceedings page or cached HTML.
+
+    Args:
+        url (str | None): Proceedings page URL, also used to resolve relative paper links. Defaults to None.
+        content (bytes | str | None): Cached HTML to parse; None fetches the page from url. Defaults to None.
+        group_name (str | None): Optional category stored in the group field of each paper record. Defaults to None.
+        timeout (int | float): Legacy timeout option; the current implementation does not forward it. Defaults to 10.
+
+    Returns:
+        tuple[list[dict[str, str]], bytes | str]: Paper records and their source HTML. Records contain 'title', 'main
+            link', 'supplemental link', 'arxiv', and optionally 'group'.
+
+    Raises:
+        ValueError: Neither url nor content is provided.
     """
     if url is None and content is None:
         raise ValueError('''one of "url" and "content" should be provide!!!''')

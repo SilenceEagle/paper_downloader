@@ -18,19 +18,21 @@ from lib.my_request import urlopen_with_retry
 def download_paper(
         volumn, save_dir, time_step_in_seconds=5, downloader='IDM', url=None,
         is_use_url=False, refresh_paper_list=True):
-    """
-    download all JMLR paper files given volumn and restore in save_dir
-    respectively
-    :param volumn: int, JMLR volumn, such as 2019
-    :param save_dir: str, paper and supplement material's saving path
-    :param time_step_in_seconds: int, the interval time between two downlaod request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or 'Thunder', default to 'IDM'
-    :param url: None or str, None means to download volumn papers.
-    :param is_use_url: bool, if to download papers from 'url'. url couldn't be None when is_use_url is True.
-    :param refresh_paper_list: bool, if to refresh the saved paper list, default
-        true, which means the "dat" file that contains the papers' information
-        will be re-downloaded.
-    :return: True
+    """Download JMLR paper PDFs from a volume or an explicitly supplied page.
+
+    Args:
+        volumn (int): JMLR volume number; the historical parameter spelling is retained.
+        save_dir (str): Destination directory for downloaded files.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+        url (str | None): Optional source page URL used when is_use_url is True. Defaults to None.
+        is_use_url (bool): Download from url instead of deriving a page from the volume number; requires url. Defaults
+            to False.
+        refresh_paper_list (bool): Refresh the cached page metadata instead of reusing its existing .dat file. Defaults
+            to True.
+
+    Raises:
+        ValueError: is_use_url is True but no source URL is supplied.
     """
     downloader = Downloader(downloader=downloader)
     # create current dict
@@ -135,13 +137,12 @@ def download_paper(
 
 
 def download_special_topics_and_issues_paper(save_dir, time_step_in_seconds=5, downloader='IDM'):
-    """
-    download all JMLR special topics and issues paper files given volumn and restore in save_dir
-    respectively
-    :param save_dir: str, paper and supplement material's saving path
-    :param time_step_in_seconds: int, the interval time between two downlaod request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or 'Thunder', default to 'IDM'
-    :return: True
+    """Download JMLR special-topic and special-issue paper PDFs.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
     """
     homepage = 'https://www.jmlr.org/papers/'
     headers = {

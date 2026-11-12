@@ -21,11 +21,17 @@ from lib.my_request import urlopen_with_retry
 
 
 def ssl_context_for(url):
-    """roboticsproceedings.org and roboticsconference.org serve certificates
-    that are missing the Authority Key Identifier extension, which OpenSSL
-    3.x rejects during verification (SSL: CERTIFICATE_VERIFY_FAILED: Missing
-    Authority Key Identifier). Return an unverified SSL context for those
-    hosts only, otherwise None (i.e. the default verified context)."""
+    """Select the configured TLS context for an RSS website.
+
+    Some roboticsproceedings.org and roboticsconference.org certificates lack the Authority Key Identifier extension,
+    which stricter OpenSSL versions reject. The implementation uses an unverified context only for its configured hosts.
+
+    Args:
+        url (str): URL whose hostname determines the TLS context.
+
+    Returns:
+        ssl.SSLContext | None: Unverified context for a configured RSS host, or None to retain default verification.
+    """
     for host in ('roboticsproceedings.org', 'roboticsconference.org'):
         if host in url:
             context = ssl.create_default_context()
@@ -36,12 +42,15 @@ def ssl_context_for(url):
 
 
 def get_paper_pdf_link(abs_url):
-    """get paper pdf link in the abstract url.
-       For newest papers that have not been added to 
-       "https://www.roboticsproceedings.org/rss19/index.html"
+    """Find a paper's PDF link on its abstract page.
+
+    Use conference-site metadata for papers that have not yet appeared in the roboticsproceedings.org index.
 
     Args:
-        abs_url (str): paper abstract page url.
+        abs_url (str): Paper abstract page URL.
+
+    Returns:
+        str | None: Anchor href, an empty string when the PDF container is absent, or None if its anchor has no href.
     """
     headers = {
                 'User-Agent':
@@ -58,10 +67,13 @@ def get_paper_pdf_link(abs_url):
 
 
 def save_csv(year):
-    """
-    write RSS papers' urls in one csv file
-    :param year: int, RSS year, such 2023
-    :return: peper_index: int, the total number of papers
+    """Collect RSS paper metadata and write its CSV cache.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+
+    Returns:
+        int | None: Number of paper records written, or None when collection cannot complete.
     """
     conference = "RSS"
     project_root_folder = os.path.abspath(
@@ -193,26 +205,23 @@ def download_from_csv(
         year, save_dir, time_step_in_seconds=5, total_paper_number=None,
         csv_filename=None, downloader='IDM', is_random_step=True,
         proxy_ip_port=None):
-    """
-    download all RSS paper given year
-    :param year: int, RSS year, such as 2019
-    :param save_dir: str, paper and supplement material's save path
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param total_paper_number: int, the total number of papers that is going to
-        download
-    :param csv_filename: None or str, the csv file's name, None means to use
-        default setting
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        'Thunder', default to 'IDM'
-    :param is_random_step: bool, whether random sample the time step between two
-        adjacent download requests. If True, the time step will be sampled
-        from Uniform(0.5t, 1.5t), where t is the given time_step_in_seconds.
-        Default: True.
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-        Default: None
-    :return: True
+    """Download RSS papers using the cached CSV metadata.
+
+    Main papers and bibliography files use the CSV downloader's main_paper directory; supplemental files use its
+    supplement directory. A group column adds category subdirectories.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        save_dir (str): Destination directory for downloaded files.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        total_paper_number (int | None): Expected paper count for progress reporting; None leaves the total unspecified.
+            Defaults to None.
+        csv_filename (str | None): CSV pathname to read; None selects the default conference/year CSV file. Defaults to
+            None.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+        is_random_step (bool): Randomize each delay between 0.5 and 1.5 times the configured interval. Defaults to True.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
     """
     conference = "RSS"
     postfix = f'{conference}_{year}'

@@ -20,15 +20,20 @@ from lib.my_request import urlopen_with_retry
 
 
 def save_csv(year, conference, proxy_ip_port=None, is_findings=False):
-    """
-    write CVF conference papers' and supplemental material's urls in one csv file
-    :param year: int
-    :param conference: str, one of ['CVPR', 'ICCV', 'WACV', 'ACCV']
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-        Default: None
-    :param is_findings: bool, True for finding papers. New in CVPR 2026.
-    :return: True
+    """Collect CVF paper metadata and write its CSV cache.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        conference (str): Conference identifier, such as 'CVPR', 'ICCV', 'WACV', or 'ACCV', supported by the source.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+        is_findings (bool): Select findings papers, which are configured for CVPR 2026 and later. Defaults to False.
+
+    Returns:
+        int: Number of paper records written.
+
+    Raises:
+        ValueError: The requested conference/year is unsupported or the proceedings structure is invalid.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -97,14 +102,16 @@ def save_csv(year, conference, proxy_ip_port=None, is_findings=False):
 
 
 def save_csv_workshops(year, conference, proxy_ip_port=None):
-    """
-    write CVF workshops papers' and supplemental material's urls in one csv file
-    :param year: int
-    :param conference: str, one of ['CVPR', 'ICCV', 'WACV', 'ACCV']
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-        Default: None
-    :return: True
+    """Collect workshop paper metadata and write its CSV cache.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        conference (str): Conference identifier, such as 'CVPR', 'ICCV', 'WACV', or 'ACCV', supported by the source.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Returns:
+        int: Number of paper records written.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -180,28 +187,28 @@ def download_from_csv(
         is_download_supplement=True, time_step_in_seconds=5,
         total_paper_number=None, is_workshops=False, downloader='IDM',
         proxy_ip_port=None, is_findings=False):
-    """
-    download all CVF paper and supplement files given year, restore in
-    save_dir/main_paper and save_dir/supplement
-    respectively
-    :param year: int, CVF year, such 2019
-    :param conference: str, one of ['CVPR', 'ICCV', 'WACV']
-    :param save_dir: str, paper and supplement material's save path
-    :param is_download_main_paper: bool, True for downloading main paper
-    :param is_download_supplement: bool, True for downloading supplemental
-        material
-    :param time_step_in_seconds: int, the interval time between two downloading
-        request in seconds
-    :param total_paper_number: int, the total number of papers that is going to
-        download
-    :param is_workshops: bool, is to download workshops from csv file.
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'.
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-        Default: None
-    :param is_findings: bool, True for finding papers. New in CVPR 2026.
-    :return: True
+    """Download CVF papers using the cached CSV metadata.
+
+    Main papers and bibliography files use the CSV downloader's main_paper directory; supplemental files use its
+    supplement directory. A group column adds category subdirectories.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        conference (str): Conference identifier, such as 'CVPR', 'ICCV', 'WACV', or 'ACCV', supported by the source.
+        save_dir (str): Destination directory for downloaded files.
+        is_download_main_paper (bool): Download main paper PDFs. Defaults to True.
+        is_download_supplement (bool): Download available supplemental material. Defaults to True.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        total_paper_number (int | None): Expected paper count for progress reporting; None leaves the total unspecified.
+            Defaults to None.
+        is_workshops (bool): Select workshop papers instead of main-conference papers. Defaults to False.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+        is_findings (bool): Select findings papers, which are configured for CVPR 2026 and later. Defaults to False.
+
+    Returns:
+        bool: True after the requested processing or download submission completes.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -238,34 +245,24 @@ def download_paper(
         is_download_main_conference=True, is_download_workshops=True,
         is_download_findings=False,
         downloader='IDM', proxy_ip_port=None):
-    """
-    download all CVF papers in given year, support downloading main conference
-    and workshops.
-    :param year: int, CVF year, such 2019.
-    :param conference: str, one of {'CVPR', 'ICCV', 'WACV'}.
-    :param save_dir: str, paper and supplement material's save path.
-    :param is_download_main_paper: bool, True for downloading main paper.
-    :param is_download_supplement: bool, True for downloading supplemental
-        material.
-    :param time_step_in_seconds: int, the interval time between two downloading
-        request in seconds.
-    :param is_download_main_conference: bool, this parameter controls whether to
-        download main conference papers,
-        it is a upper level control flag of parameters is_download_main_paper
-        and is_download_supplement. eg. After setting
-        is_download_main_conference=True, is_download_main_paper=False,
-        is_download_supplement=True, the only the supplement materials of the
-        conference (vs. workshops) will be downloaded.
-    :param is_download_workshops: bool, True for downloading workshops paper
-        and is similar with is_download_main_conference.
-    :param is_download_findings: bool, True for downloading finding papers. 
-        Defaults to False.
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'.
-    :param proxy_ip_port: str or None, proxy server ip address with or without
-        protocol prefix, eg: "127.0.0.1:7890", "http://127.0.0.1:7890".
-        Default: None
-    :return:
+    """Download CVF papers and available supplemental material.
+
+    Args:
+        year (int): Conference year supported by the configured source.
+        conference (str): Conference identifier, such as 'CVPR', 'ICCV', 'WACV', or 'ACCV', supported by the source.
+        save_dir (str): Destination directory for downloaded files.
+        is_download_main_paper (bool): Download main paper PDFs. Defaults to True.
+        is_download_supplement (bool): Download available supplemental material. Defaults to True.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 5.
+        is_download_main_conference (bool): Process main-conference papers using the main-paper and supplement flags.
+            Defaults to True.
+        is_download_workshops (bool): Process workshop papers using the main-paper and supplement flags. Defaults to
+            True.
+        is_download_findings (bool): Process findings papers using the main-paper and supplement flags. Defaults to
+            False.
+        downloader (str | None): Download backend: 'IDM' or None for Python requests. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -347,8 +344,8 @@ def download_paper(
 
 
 if __name__ == '__main__':
-    year = 2026
-    conference = 'CVPR'
+    year = 2022
+    conference = 'ACCV'
     download_paper(
         year,
         conference=conference,
@@ -358,7 +355,7 @@ if __name__ == '__main__':
         time_step_in_seconds=20,
         is_download_main_conference=True,
         is_download_workshops=True,
-        is_download_findings=True,
+        is_download_findings=False,
         # proxy_ip_port='127.0.0.1:7897'
     )
     #

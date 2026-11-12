@@ -21,23 +21,21 @@ from lib.arxiv import get_pdf_link_from_arxiv
 def download_iclr_oral_papers(save_dir, year, base_url=None,
                               time_step_in_seconds=10, downloader='IDM',
                               start_page=1, proxy_ip_port=None):
-    """
-    Download iclr oral papers for year 2017 ~ 2022, 2024~2025.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year, current only support year >= 2018
-    :param base_url: str, paper website url
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds.
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'.
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Currently, this parameter is only used in year 2024.
-        Default: 1.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download ICLR oral papers using the configured conference source.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2026: "tab-accept-oral",
@@ -77,23 +75,21 @@ def download_iclr_oral_papers(save_dir, year, base_url=None,
 def download_iclr_conditional_oral_papers(save_dir, year, base_url=None,
                               time_step_in_seconds=10, downloader='IDM',
                               start_page=1, proxy_ip_port=None):
-    """
-    Download iclr conditional oral papers for year 2025.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year, current only support year >= 2018
-    :param base_url: str, paper website url
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds.
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'.
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Currently, this parameter is only used in year 2024.
-        Default: 1.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download ICLR conditional oral papers using the configured conference source.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2025: "tab-accept-conditional-oral"
@@ -123,24 +119,24 @@ def download_iclr_conditional_oral_papers(save_dir, year, base_url=None,
 def download_iclr_top5_papers(save_dir, year, base_url=None, start_page=1,
                               time_step_in_seconds=10, downloader='IDM',
                               proxy_ip_port=None):
-    """
-    Download iclr notable-top-5% papers for year 2023.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year
-    :type year: int
-    :param base_url: str, paper website url
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Default: 1
-    :param time_step_in_seconds: int, the interval time between two downlaod
-        request in seconds. Default: 10.
-    :type time_step_in_seconds: int
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None. Default: 'IDM'.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download the ICLR notable top 5% papers from OpenReview.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Returns:
+        None: The requested papers are processed and download errors are logged.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     if base_url is None:
         if year == 2023:
@@ -165,22 +161,21 @@ def download_iclr_top5_papers(save_dir, year, base_url=None, start_page=1,
 def download_iclr_poster_papers(save_dir, year, base_url=None, start_page=1,
                                 time_step_in_seconds=10, downloader='IDM',
                                 proxy_ip_port=None):
-    """
-    Download iclr poster papers from year 2013, 2017 ~ 2024.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year, current only support year
-    :param base_url: str, paper website url
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Default: 1
-    :param time_step_in_seconds: int, the interval time between two downlaod
-        request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None. Default: 'IDM'
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download ICLR poster papers using the configured conference source.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2026: "tab-accept-poster",
@@ -220,23 +215,21 @@ def download_iclr_poster_papers(save_dir, year, base_url=None, start_page=1,
 def download_iclr_conditional_poster_papers(save_dir, year, base_url=None,
                               time_step_in_seconds=10, downloader='IDM',
                               start_page=1, proxy_ip_port=None):
-    """
-    Download iclr conditional poster papers for year 2025.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year, current only support year >= 2018
-    :param base_url: str, paper website url
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds.
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'.
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Currently, this parameter is only used in year 2024.
-        Default: 1.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download ICLR conditional poster papers using the configured conference source.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2025: "tab-accept-conditional-poster"
@@ -265,22 +258,21 @@ def download_iclr_conditional_poster_papers(save_dir, year, base_url=None,
 def download_iclr_spotlight_papers(save_dir, year, base_url=None,
                                    time_step_in_seconds=10, downloader='IDM',
                                    start_page=1, proxy_ip_port=None):
-    """
-    Download iclr spotlight papers between year 2020 and 2022, 2024~2025.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year, current only support year >= 2018
-    :param base_url: str, paper website url
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Currently, this parameter is only used in year 2024.
-        Default: 1.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :return:
+    """Download ICLR spotlight papers using the configured conference source.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2025: "tab-accept-spotlight",
@@ -313,23 +305,21 @@ def download_iclr_spotlight_papers(save_dir, year, base_url=None,
 def download_iclr_conditional_spotlight_papers(save_dir, year, base_url=None,
                               time_step_in_seconds=10, downloader='IDM',
                               start_page=1, proxy_ip_port=None):
-    """
-    Download iclr conditional spotlight papers for year 2025.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year, current only support year >= 2018
-    :param base_url: str, paper website url
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds.
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'.
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Currently, this parameter is only used in year 2024.
-        Default: 1.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download ICLR conditional spotlight papers using the configured conference source.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     group_id_dict = {
         2025: "tab-accept-conditional-spotlight"
@@ -359,24 +349,21 @@ def download_iclr_conditional_spotlight_papers(save_dir, year, base_url=None,
 def download_iclr_top25_papers(save_dir, year, base_url=None, start_page=1,
                                time_step_in_seconds=10, downloader='IDM',
                                proxy_ip_port=None):
-    """
-    Download iclr notable-top-25% papers for year 2023.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year
-    :type year: int
-    :param base_url: str, paper website url
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Default: 1
-    :param time_step_in_seconds: int, the interval time between two downlaod
-        request in seconds. Default: 10.
-    :type time_step_in_seconds: int
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None. Default: 'IDM'.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download the ICLR notable top 25% papers from OpenReview.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): Download backend: 'IDM' or None for browser downloads. Defaults to 'IDM'.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     if base_url is None:
         if year == 2023:
@@ -401,23 +388,25 @@ def download_iclr_top25_papers(save_dir, year, base_url=None, start_page=1,
 def download_iclr_paper(save_dir, year, base_url=None,
                         time_step_in_seconds=10, downloader='IDM',
                         start_page=1, proxy_ip_port=None):
-    """
-    Download iclr papers between year 2013 and 2024.
-    :param save_dir: str, paper save path
-    :param year: int, iclr year, current only support year >= 2018
-    :param base_url: str, paper website url
-    :param time_step_in_seconds: int, the interval time between two download
-        request in seconds.
-    :param downloader: str, the downloader to download, could be 'IDM' or
-        None, default to 'IDM'.
-    :param start_page: int, the initial downloading webpage number, only the
-        pages whose number is equal to or greater than this number will be
-        processed. Currently, this parameter is only used in year 2024.
-        Default: 1.
-    :param proxy_ip_port: str or None, proxy ip address and port, eg.
-        eg: "127.0.0.1:7890". Default: None.
-    :type proxy_ip_port: str | None
-    :return:
+    """Download ICLR papers from OpenReview or an archived conference website.
+
+    Args:
+        save_dir (str): Destination directory for downloaded files.
+        year (int): Conference year supported by the configured source.
+        base_url (str | None): Conference page URL; None selects the configured URL for the requested year. Defaults to
+            None.
+        time_step_in_seconds (int | float): Delay between successive download requests, in seconds. Defaults to 10.
+        downloader (str | None): 'IDM' or None; None uses browser downloads for OpenReview and requests for archived
+            websites. Defaults to 'IDM'.
+        start_page (int): First page to process in each selected OpenReview paper group. Defaults to 1.
+        proxy_ip_port (str | None): Proxy address, such as '127.0.0.1:7890'; None uses the default network settings.
+            Defaults to None.
+
+    Returns:
+        bool | None: True after the general download path finishes, or None for the early OpenReview path.
+
+    Raises:
+        ValueError: No default URL is configured for the requested year and paper type.
     """
     project_root_folder = os.path.abspath(
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -828,6 +817,14 @@ def download_iclr_paper(save_dir, year, base_url=None,
 
 
 def get_pdf_link_from_openreview(abs_link):
+    """Convert an OpenReview forum URL to its PDF URL.
+
+    Args:
+        abs_link (str): OpenReview forum URL, optionally on the beta hostname.
+
+    Returns:
+        str: URL with the beta hostname removed and the forum endpoint replaced by pdf.
+    """
     return abs_link.replace('beta.', '').replace('forum', 'pdf')
 
 

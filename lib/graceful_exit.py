@@ -27,26 +27,37 @@ _status_print_interval_in_seconds = 10
 
 
 def is_stop_requested():
-    """whether the first Ctrl+C has been pressed"""
+    """Check whether graceful shutdown has been requested.
+
+    Returns:
+        bool: True after a stop request has been recorded.
+    """
     with _lock:
         return _stop_requested
 
 
 def register_thread(thread):
-    """register a download thread as in-flight, so that it will be waited
-    for at exit"""
+    """Register a download thread to be awaited during graceful shutdown.
+
+    Args:
+        thread (threading.Thread): Download thread that must finish before normal process exit.
+    """
     _inflight_threads.append(thread)
 
 
 def has_inflight_downloads():
-    """whether there is any in-flight download thread"""
+    """Check whether any registered download thread is still running.
+
+    Returns:
+        bool: True if at least one registered thread is alive.
+    """
     return any(t.is_alive() for t in _inflight_threads)
 
 
 def _start_status_printer():
-    """print how many downloads are still running every
-    _status_print_interval_in_seconds seconds until all of them finish"""
+    """Start a daemon thread that periodically reports pending downloads."""
     def _print_status():
+        """Periodically report active download threads until all pending downloads finish."""
         while has_inflight_downloads():
             time.sleep(_status_print_interval_in_seconds)
             alive = [t for t in _inflight_threads if t.is_alive()]
@@ -57,7 +68,7 @@ def _start_status_printer():
 
 
 def wait_for_inflight_downloads():
-    """wait until all in-flight download threads have finished"""
+    """Wait for every active registered download thread to finish."""
     alive = [t for t in _inflight_threads if t.is_alive()]
     if not alive:
         return
@@ -69,14 +80,29 @@ def wait_for_inflight_downloads():
 
 
 def _print_prompt(message):
-    """print a message wrapped by a prominent separator, so that it is
-    easily noticed in the middle of progress bars"""
+    """Print a shutdown message surrounded by visible separators.
+
+    Args:
+        message (str): Shutdown or progress message to display.
+    """
     print('\n' + '=' * 60, flush=True)
     print(message, flush=True)
     print('=' * 60, flush=True)
 
 
 def _sigint_handler(signum, frame):
+    """Stop scheduling downloads on the first interrupt and force exit on the second.
+
+    When downloads are running, the first interrupt stops new work and reports pending transfers. If no transfer is
+    running, exit immediately; a second interrupt forces process termination.
+
+    Args:
+        signum (int): Received signal number.
+        frame (types.FrameType | None): Interrupted frame supplied by the signal module.
+
+    Raises:
+        SystemExit: The first interrupt arrives with no in-flight downloads.
+    """
     global _stop_requested
     with _lock:
         if _stop_requested:
@@ -96,6 +122,7 @@ def _sigint_handler(signum, frame):
 
 
 def _install():
+    """Install the SIGINT handler when importing from the main Python thread."""
     try:
         signal.signal(signal.SIGINT, _sigint_handler)
     except ValueError:
