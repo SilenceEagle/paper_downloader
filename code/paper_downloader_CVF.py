@@ -344,7 +344,7 @@ def download_paper(
 
 
 if __name__ == '__main__':
-    year = 2022
+    year = 2026
     conference = 'ACCV'
     download_paper(
         year,

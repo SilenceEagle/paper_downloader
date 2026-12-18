@@ -5,8 +5,11 @@ openreview.py
 
 import time
 import sys
+import ssl
+import tempfile
 from dataclasses import dataclass
 from typing import Optional, Union
+import requests
 from tqdm import tqdm
 from selenium import webdriver
 from selenium.webdriver.chrome.service import Service
@@ -14,7 +17,9 @@ from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.common.keys import Keys
+from selenium.common.exceptions import InvalidSessionIdException
 from selenium.common.exceptions import NoSuchElementException
+from selenium.common.exceptions import NoSuchWindowException
 from selenium.common.exceptions import StaleElementReferenceException
 from selenium.common.exceptions import TimeoutException
 from selenium.common.exceptions import SessionNotCreatedException
@@ -53,6 +58,10 @@ class _OpenReviewAccessBlocked(RuntimeError):
     """Stop the whole invocation when verified PDF access cannot be recovered."""
 
 
+class _OpenReviewVerificationTimeout(ValueError):
+    """The manual verification window expired before the conference was ready."""
+
+
 def _openReviewJournalPath() -> str:
     """Locate the persistent download journal beside the existing error log.
 
@@ -63,7 +72,9 @@ def _openReviewJournalPath() -> str:
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'log', 'openreview_downloads.jsonl')
 
 
-def _recordOpenReviewDownload(driver: object, url: str, savePath: str, error: Optional[str] = None) -> None:
+def _recordOpenReviewDownload(
+        driver: object, url: str, savePath: str, error: Optional[str] = None, *, sourceUrl: Optional[str] = None,
+        ) -> None:
     """Append a failure or completed-file event without overwriting earlier runs.
 
     Args:
@@ -71,13 +82,15 @@ def _recordOpenReviewDownload(driver: object, url: str, savePath: str, error: Op
         url (str): Paper PDF URL, without cookies or authentication headers.
         savePath (str): Exact destination filename used by the existing workflow.
         error (str | None): Failure reason; None records a completed local file.
+        sourceUrl (str | None): Captured conference URL to use when the browser may have closed.
 
     Raises:
         OSError: The journal cannot be persisted.
     """
     path = _openReviewJournalPath()
     os.makedirs(os.path.dirname(path), exist_ok=True)
-    sourceUrl = getattr(driver, 'current_url', '')
+    if sourceUrl is None:
+        sourceUrl = getattr(driver, 'current_url', '')
     record = {
         'timestamp': datetime.now(timezone.utc).isoformat(),
         'url': url, 'save_path': os.path.abspath(savePath), 'filename': os.path.basename(savePath),
@@ -114,26 +127,43 @@ def _sleepOpenReview(seconds: float) -> None:
         raise SystemExit(0)
 
 
-def _openReviewPageState(driver: object) -> dict:
+def _openReviewPageState(driver: object, paperSourceUrl: Optional[str] = None) -> dict:
     """Check rendered papers and common verification pages without reading cookies.
 
     Args:
         driver (selenium.webdriver.Chrome): Conference or recovery tab.
+        paperSourceUrl (str | None): Original conference URL when checking a recovery tab.
 
     Returns:
-        dict[str, bool]: Whether papers are rendered and whether verification is visible.
+        dict: Conference identity, readiness of notes, tabs and paper links, verification status,
+            and a short title and URL without query parameters.
     """
     result = driver.execute_script('''
+        const source = arguments[0] ? new URL(arguments[0]) : null;
+        const page = new URL(location.href);
+        const atSource = !source || (page.origin === source.origin && page.pathname === source.pathname
+            && page.searchParams.get('id') === source.searchParams.get('id'));
+        const atHome = !!source && page.origin === source.origin && page.pathname === '/' && !atSource;
         const notes = document.getElementById('notes');
-        const papers = !!(notes && notes.querySelector('.note, h4 a[href*="forum?id="]'));
-        const title = document.title.toLowerCase();
-        const marker = document.querySelector(
+        const papers = !!notes?.querySelector('a[href*="forum?id="], a.pdf-link[href]');
+        const title = document.title;
+        const markers = document.querySelectorAll(
             '.cf-turnstile, #challenge-running, #challenge-form, [id^="cf-chl-"], '
             + 'iframe[src*="challenges.cloudflare.com"], input[type="password"]');
-        const challenge = !papers && (!!marker || title.includes('just a moment')
-            || title.includes('attention required') || title.includes('verify you are human'));
-        return {ready: papers && !challenge, challenge: challenge};
-    ''')
+        const signIn = ['/login', '/login/', '/challenge', '/challenge/'].includes(page.pathname)
+            || (!!source && /^https?:$/.test(page.protocol) && page.origin !== source.origin);
+        const challenge = signIn || Array.from(markers).some(el => el.getClientRects().length
+            && getComputedStyle(el).visibility !== 'hidden') || (!papers
+            && /just a moment|attention required|verify you are human|verifying your browser/i.test(title));
+        // VenueHomepage activates a tab only after all asynchronous category counts have arrived.
+        const tabList = notes && notes.querySelector('.tabs-container [role="tablist"]');
+        const acceptedTabsReady = !!notes && (!tabList || !!tabList.querySelector('li.active'))
+            && Array.from(document.querySelectorAll('ul.nav-tabs > li, #notes > div > div:first-child > ul > li'))
+                .some(tab => /accept/i.test(tab.innerText));
+        return {notes: !!notes, ready: papers && !challenge, challenge, acceptedTabsReady, atSource, atHome,
+            title: title.slice(0, 120), url: /^https?:$/.test(location.protocol)
+                ? (location.origin + location.pathname).slice(0, 240) : location.protocol};
+    ''', paperSourceUrl)
     return result if isinstance(result, dict) else {'ready': False, 'challenge': False}
 
 
@@ -154,6 +184,7 @@ def _fetchOpenReviewPdf(driver: object, url: str, probe: bool = False) -> object
         const done = result => { clearTimeout(timer); callback(result); };
         const options = {credentials: 'include'};
         if (probe) {
+            options.cache = 'no-store';
             options.headers = {Range: 'bytes=0-1023'};
             const controller = new AbortController();
             options.signal = controller.signal;
@@ -203,11 +234,30 @@ def _fetchOpenReviewPdf(driver: object, url: str, probe: bool = False) -> object
     ''', url, probe)
 
 
+def _conferenceWindowHandles(driver: object, original: str) -> list:
+    """List live windows while the original conference tab is available.
+
+    Args:
+        driver (selenium.webdriver.Chrome): Active download session.
+        original (str): Handle that holds the current conference page.
+
+    Returns:
+        list[str]: Window handles in the current session.
+
+    Raises:
+        _OpenReviewAccessBlocked: The original conference tab was closed.
+    """
+    handles = driver.window_handles
+    if original not in handles:
+        raise _OpenReviewAccessBlocked('The original conference tab was closed. Rerun the downloader to resume.')
+    return handles
+
+
 def _recoverOpenReviewAccess(driver: object, pdfUrl: str, retryAfter: float = 0) -> None:
     """Pause all paper transfers until both a conference list and the failed PDF work.
 
-    Leave one temporary tab visible for manual verification during exponential
-    cooldowns. Preserve the original tab and close the recovery tab on every exit.
+    Observe the recovery tab while its paper list loads. Give a detected verification
+    or sign-in its own deadline and keep PDF probes spaced by the server-aware cooldowns.
 
     Args:
         driver (selenium.webdriver.Chrome): Existing browser; no new instance is created.
@@ -218,39 +268,59 @@ def _recoverOpenReviewAccess(driver: object, pdfUrl: str, retryAfter: float = 0)
         _OpenReviewAccessBlocked: Recovery checks are exhausted without verified access.
         SystemExit: A graceful stop is requested while paused.
     """
-    original = driver.current_window_handle
-    sourceUrl = driver.current_url
+    original = None
     recoveryHandle = None
     lastError = 'Conference list or PDF access is still unavailable'
-    print('Repeated HTTP 403: pausing ALL paper downloads. Complete verification or sign in in the recovery tab.',
+    print('Repeated HTTP 403: pausing all downloads. Use the recovery tab for any verification or sign-in.',
           flush=True)
     try:
-        driver.switch_to.new_window('tab')
-        recoveryHandle = driver.current_window_handle
-        try:
-            driver.get(sourceUrl)
-        except Exception as exc:
-            print(f'Recovery tab is not ready: {type(exc).__name__}', flush=True)
+        original = driver.current_window_handle
+        sourceUrl = driver.current_url
+        reloadConference = False
         for attempt, delay in enumerate(_OPENREVIEW_RECOVERY_DELAYS, 1):
             delay = max(delay, retryAfter)
             print(f'Paused: waiting {delay:g}s before access check {attempt}/{len(_OPENREVIEW_RECOVERY_DELAYS)}...',
                   flush=True)
             _sleepOpenReview(delay)
+            handles = _conferenceWindowHandles(driver, original)
             try:
-                state = _openReviewPageState(driver)
-                if state.get('ready'):
-                    probe = _fetchOpenReviewPdf(driver, pdfUrl, probe=True)
-                    if isinstance(probe, dict) and probe.get('ok') is True:
-                        print('Conference papers and PDF access verified; resuming the SAME paper.', flush=True)
-                        return
-                    lastError = str(probe.get('error', 'PDF signature check failed')) if isinstance(probe, dict) \
-                        else 'Unexpected PDF probe response'
-                    retryAfter = _openReviewRetryAfter(probe)
+                if recoveryHandle not in handles:
+                    if recoveryHandle is not None:
+                        print('Recovery tab closed. Opening a replacement in the same browser.', flush=True)
+                    driver.switch_to.window(original)
+                    driver.switch_to.new_window('tab')
+                    recoveryHandle = driver.current_window_handle
+                    driver.get(sourceUrl)
                 else:
-                    lastError = 'Manual verification is pending' if state.get('challenge') \
-                        else 'Conference papers have not loaded'
-                    if not state.get('challenge') and attempt < len(_OPENREVIEW_RECOVERY_DELAYS):
-                        driver.refresh()
+                    driver.switch_to.window(recoveryHandle)
+                    if reloadConference:
+                        # A delayed challenge or the paper list can appear during the previous cooldown.
+                        state = _openReviewPageState(driver, sourceUrl)
+                        if not state.get('challenge') and not (state.get('atSource') and state.get('ready')):
+                            driver.get(sourceUrl)
+                reloadConference = False
+                wait_until_pass_challenge(driver, paperSourceUrl=sourceUrl)
+                _conferenceWindowHandles(driver, original)
+                probe = _fetchOpenReviewPdf(driver, pdfUrl, probe=True)
+                if isinstance(probe, dict) and probe.get('ok') is True:
+                    return
+                lastError = str(probe.get('error', 'PDF signature check failed')) if isinstance(probe, dict) \
+                    else 'Unexpected PDF probe response'
+                retryAfter = _openReviewRetryAfter(probe)
+                print(f'Conference list loaded, but the PDF probe failed: {lastError}', flush=True)
+            except _OpenReviewVerificationTimeout as exc:
+                lastError = str(exc)
+                break
+            except (InvalidSessionIdException, _OpenReviewAccessBlocked):
+                raise
+            except NoSuchWindowException:
+                _conferenceWindowHandles(driver, original)
+                lastError = 'The recovery window disappeared during the access check'
+                reloadConference = True
+                print(f'{lastError} ({attempt}/{len(_OPENREVIEW_RECOVERY_DELAYS)}).', flush=True)
+            except TimeoutException as exc:
+                lastError = (exc.msg or 'Conference navigation timed out').splitlines()[0]
+                reloadConference = True
                 print(f'Access not restored: {lastError}', flush=True)
             except Exception as exc:
                 lastError = f'{type(exc).__name__}: {(str(exc).splitlines() or ["Access check failed"])[0]}'
@@ -260,25 +330,32 @@ def _recoverOpenReviewAccess(driver: object, pdfUrl: str, retryAfter: float = 0)
             'failed PDFs remain in log/openreview_downloads.jsonl. Retry later without deleting valid files.')
     except _OpenReviewAccessBlocked:
         raise
+    except (InvalidSessionIdException, NoSuchWindowException) as exc:
+        raise _OpenReviewAccessBlocked(
+            'The original browser session or conference tab is unavailable. Rerun the downloader to resume.') from exc
     except Exception as exc:
         raise _OpenReviewAccessBlocked(f'OpenReview recovery could not run: {exc}') from exc
     finally:
         failureInProgress = sys.exc_info()[0] is not None
         cleanupError = None
         try:
-            if recoveryHandle is not None and recoveryHandle != original:
+            if recoveryHandle is not None and recoveryHandle != original and recoveryHandle in driver.window_handles:
                 driver.switch_to.window(recoveryHandle)
                 driver.close()
+        except NoSuchWindowException:
+            pass  # The owned tab closed between enumeration and cleanup.
         except Exception as exc:
             cleanupError = exc
             print(f'Could not close the recovery tab: {type(exc).__name__}', flush=True)
         try:
-            driver.switch_to.window(original)
+            if original is not None:
+                _conferenceWindowHandles(driver, original)
+                driver.switch_to.window(original)
         except Exception as exc:
             cleanupError = exc
             print(f'Could not restore the original tab: {type(exc).__name__}', flush=True)
         if cleanupError is not None and not failureInProgress:
-            raise _OpenReviewAccessBlocked('Recovery tab cleanup failed; stop before requesting more papers.') \
+            raise _OpenReviewAccessBlocked('Could not return safely to the conference tab. Rerun to resume.') \
                 from cleanupError
 
 
@@ -414,6 +491,41 @@ def _get_chrome_full_version(binaryPath: Optional[str] = None):
         return None
 
 
+def _getChromeDriverResource(
+        url: str, *, proxies: Optional[dict], timeout: tuple, stream: bool = False,
+        ) -> requests.Response:
+    """Fetch ChromeDriver metadata or an archive with certificate verification.
+
+    Args:
+        url (str): HTTPS URL for the metadata or archive.
+        proxies (dict | None): Requests proxy mapping, or None for environment defaults.
+        timeout (tuple): Connection and read timeouts in seconds.
+        stream (bool): Whether to leave the response body open for streaming.
+
+    Returns:
+        requests.Response: Verified response to be closed by the caller.
+
+    Raises:
+        requests.RequestException: The connection or certificate verification failed.
+    """
+    try:
+        return requests.get(url, proxies=proxies, timeout=timeout, stream=stream)
+    except requests.exceptions.SSLError as exc:
+        if (sys.platform != 'win32' or 'CERTIFICATE_VERIFY_FAILED' not in str(exc).upper()
+                or os.environ.get('REQUESTS_CA_BUNDLE') or os.environ.get('CURL_CA_BUNDLE')):
+            raise
+
+    print('ChromeDriver TLS verification failed with the default CA bundle. Retrying with Windows trusted CAs.',
+          flush=True)
+    # Requests accepts a CA file path. Close the PEM before reopening it on Windows.
+    with tempfile.TemporaryDirectory() as directory:
+        caBundle = os.path.join(directory, 'windows-ca.pem')
+        with open(caBundle, 'w', encoding='ascii') as pem:
+            for certificate in ssl.create_default_context().get_ca_certs(binary_form=True):
+                pem.write(ssl.DER_cert_to_PEM_cert(certificate))
+        return requests.get(url, proxies=proxies, timeout=timeout, stream=stream, verify=caBundle)
+
+
 def _resolveChromeDriver(proxyIpPort: Optional[str] = None, chromeVersion: Optional[str] = None) -> str:
     """Find or download ChromeDriver without external shell version detection.
 
@@ -431,8 +543,6 @@ def _resolveChromeDriver(proxyIpPort: Optional[str] = None, chromeVersion: Optio
     import glob
     import io
     import zipfile
-
-    import requests
 
     from lib.proxy import get_proxy_4_requests
 
@@ -460,7 +570,7 @@ def _resolveChromeDriver(proxyIpPort: Optional[str] = None, chromeVersion: Optio
     metadataUrl = 'https://googlechromelabs.github.io/chrome-for-testing/latest-patch-versions-per-build.json'
     print('Resolving a matching ChromeDriver version (connect timeout 5s, read timeout 15s)...', flush=True)
     try:
-        with requests.get(metadataUrl, proxies=proxies, timeout=(5, 15)) as response:
+        with _getChromeDriverResource(metadataUrl, proxies=proxies, timeout=(5, 15)) as response:
             response.raise_for_status()
             driverVersion = response.json().get('builds', {}).get(chromeBuild, {}).get('version', chromeVersion)
         if '.'.join(driverVersion.split('.')[:3]) != chromeBuild:
@@ -479,7 +589,7 @@ def _resolveChromeDriver(proxyIpPort: Optional[str] = None, chromeVersion: Optio
         print(f'Downloading ChromeDriver {driverVersion}: {downloadUrl}', flush=True)
         try:
             downloadStarted = time.monotonic()
-            with requests.get(downloadUrl, proxies=proxies, stream=True, timeout=(5, 20)) as response:
+            with _getChromeDriverResource(downloadUrl, proxies=proxies, stream=True, timeout=(5, 20)) as response:
                 response.raise_for_status()
                 with io.BytesIO() as archiveData:
                     with tqdm(
@@ -883,6 +993,11 @@ def get_driver(proxy_ip_port=None):
                 options.binary_location = binaryPath
                 if os.name == 'nt':
                     options.add_argument('--use-angle=d3d11')
+                    # 防止 Windows 锁屏/遮挡时挂起 Chrome 渲染，保证 Cloudflare JS 能继续跑
+                    options.add_argument('--disable-features=CalculateNativeWinOcclusion')
+                    options.add_argument('--disable-backgrounding-occluded-windows')
+                    options.add_argument('--disable-renderer-backgrounding')
+                    options.add_argument('--disable-background-timer-throttling')
                 if proxy_ip_port is not None:
                     options.add_argument(f'--proxy-server={proxy_ip_port}')
                 print(f'Starting OpenReview with undetected_chromedriver (attempt {attempt + 1}/3)...', flush=True)
@@ -931,6 +1046,11 @@ def get_driver(proxy_ip_port=None):
             options.add_argument('--disable-blink-features=AutomationControlled')
             if os.name == 'nt':
                 options.add_argument('--use-angle=d3d11')
+                # 防止 Windows 锁屏/遮挡时挂起 Chrome 渲染
+                options.add_argument('--disable-features=CalculateNativeWinOcclusion')
+                options.add_argument('--disable-backgrounding-occluded-windows')
+                options.add_argument('--disable-renderer-backgrounding')
+                options.add_argument('--disable-background-timer-throttling')
             if proxy_ip_port is not None:
                 options.add_argument(f'--proxy-server={proxy_ip_port}')
             service = Service(executable_path=driverPath)
@@ -969,44 +1089,64 @@ def get_driver(proxy_ip_port=None):
         raise
 
 
-def wait_until_pass_challenge(driver, timeout_in_seconds=900):
-    """Wait for the user to complete an OpenReview browser verification challenge.
-
-    If a challenge is detected, print manual verification instructions and poll until the notes element appears. No
-    CAPTCHA interaction is performed automatically.
+def wait_until_pass_challenge(
+        driver: object, timeout_in_seconds: float = 900, *, requireAcceptedTabs: bool = False,
+        paperSourceUrl: Optional[str] = None,
+        ) -> None:
+    """Wait for the conference to load, including verification that appears after navigation.
 
     Args:
         driver (selenium.webdriver.Chrome): Active browser session.
-        timeout_in_seconds (int | float): Maximum time to wait for manual verification, in seconds. Defaults to 900.
+        timeout_in_seconds (float): Seconds allowed from the first observation of manual verification.
+        requireAcceptedTabs (bool): Wait for NeurIPS accepted groups to load before returning.
+        paperSourceUrl (str | None): Require a paper link at this conference before probing PDF access.
 
     Raises:
-        ValueError: Verification does not finish before the timeout.
+        TimeoutException: The conference did not load within the initial 20 seconds.
+        ValueError: The conference did not return before the verification deadline.
         SystemExit: A graceful stop is requested while waiting.
     """
-    if not _openReviewPageState(driver).get('challenge'):
-        return  # no challenge, the page loads normally
-    print('*' * 70)
-    print('OpenReview has been intercepted by a Cloudflare human check!')
-    print('Please pass the check in the browser window (no login needed):')
-    print('  1. Click the captcha checkbox and wait for it to verify; or')
-    print('  2. Click the "Sign in" link and log in to your OpenReview')
-    print('     account, which also skips the check.')
-    print(f'Waiting at most {timeout_in_seconds} seconds for you...')
-    print('*' * 70)
-    # poll in small slices so that the first Ctrl+C can interrupt this
-    # long wait as soon as possible
-    start_time = time.time()
-    while time.time() - start_time < timeout_in_seconds:
+    waitingForUser = False
+    reopenedFromHome = False
+    deadline = time.monotonic() + 20
+    target = 'accepted paper tabs' if requireAcceptedTabs else 'conference notes'
+    if paperSourceUrl:
+        target = 'conference paper links'
+    print(f'Waiting for OpenReview {target}...', flush=True)
+    while True:
         if graceful_exit.is_stop_requested():
-            print('stop requested, exiting...')
             raise SystemExit(0)
-        if _openReviewPageState(driver).get('ready'):
-            print('Challenge passed, continue...')
+        state = _openReviewPageState(driver, paperSourceUrl)
+        if state.get('challenge') and not waitingForUser:
+            waitingForUser = True
+            deadline = time.monotonic() + timeout_in_seconds
+            print(f'OpenReview requires verification. Complete the check or sign in in this browser window. '
+                  f'Waiting up to {timeout_in_seconds:g} seconds for the conference to return.', flush=True)
+        if paperSourceUrl and state.get('atHome') and not state.get('challenge') and not reopenedFromHome:
+            # Sign-in can land on the OpenReview homepage instead of restoring the conference and its tab.
+            print('Recovery tab reached the OpenReview homepage. Reopening the original conference.', flush=True)
+            reopenedFromHome = True
+            driver.get(paperSourceUrl)
+            continue
+        if paperSourceUrl:
+            ready = state.get('atSource') and state.get('ready')
+        else:
+            ready = state.get('notes') and (not requireAcceptedTabs or state.get('acceptedTabsReady'))
+        if ready and not state.get('challenge'):
+            if waitingForUser:
+                print('Verification complete. The conference is ready.', flush=True)
             return
-        _sleepOpenReview(5)
-    raise ValueError(
-        f'failed to pass the OpenReview challenge within '
-        f'{timeout_in_seconds} seconds!')
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            detail = f"url={state.get('url', 'unknown')}, title={state.get('title', 'unknown')}"
+            if paperSourceUrl:
+                detail += f", conference_match={bool(state.get('atSource'))}, paper_link={bool(state.get('ready'))}"
+            if waitingForUser:
+                raise _OpenReviewVerificationTimeout(
+                    f'Manual verification: OpenReview {target} did not return within {timeout_in_seconds:g}s '
+                    f'of the verification prompt ({detail}).')
+            raise TimeoutException(f'OpenReview {target} did not load within 20s ({detail}).')
+        _sleepOpenReview(min(1 if waitingForUser else 0.5, remaining))
 
 
 def _refresh_clearance_token(driver):
@@ -1090,6 +1230,8 @@ def _download_pdf_via_browser(driver, url, save_path):
                 if forbiddenCount >= 2:
                     _recoverOpenReviewAccess(driver, url, _openReviewRetryAfter(result))
                     forbiddenCount = 0
+                    if retry + 1 < max_retry_time:
+                        print('Conference papers and PDF access verified. Retrying the same paper.', flush=True)
                 else:
                     delay = max(_OPENREVIEW_403_BACKOFF, _openReviewRetryAfter(result))
                     print(f'[HTTP 403] backing off {delay:g}s before retrying {shorten_title(tail)}...', flush=True)
@@ -1159,6 +1301,7 @@ def __download_papers_given_divs(driver, divs, save_dir, paper_postfix,
         _OpenReviewAccessBlocked: Repeated HTTP 403 responses require stopping all groups and pages.
     """
     error_log = []
+    sourceUrl = driver.current_url
     downloader = Downloader(downloader=downloader, proxy_ip_port=proxy_ip_port)
     # the OpenReview website now requires the Cloudflare challenge/login
     # cookies for all requests, so forward the browser cookies to the
@@ -1236,7 +1379,7 @@ def __download_papers_given_divs(driver, divs, save_dir, paper_postfix,
         # link = paper.find_element_by_class_name('note_content_pdf').get_attribute('href')
         pdf_name = name + '_' + paper_postfix + '.pdf'
         if is_valid_downloaded_file(os.path.join(save_dir, pdf_name)):
-            _recordOpenReviewDownload(driver, link, os.path.join(save_dir, pdf_name))
+            _recordOpenReviewDownload(driver, link, os.path.join(save_dir, pdf_name), sourceUrl=sourceUrl)
             continue
         # also re-download suspiciously small files left by previous failed
         # runs (e.g. the 287-byte rate-limit error pages)
@@ -1260,10 +1403,15 @@ def __download_papers_given_divs(driver, divs, save_dir, paper_postfix,
                     success_flag, err_msg = _download_pdf_via_browser(
                         driver, link, this_save_path)
                 except _OpenReviewAccessBlocked as exc:
-                    _recordOpenReviewDownload(driver, link, this_save_path, str(exc))
+                    _recordOpenReviewDownload(driver, link, this_save_path, str(exc), sourceUrl=sourceUrl)
                     raise
+                except (InvalidSessionIdException, NoSuchWindowException) as exc:
+                    reason = 'The conference tab or browser session closed during download. Rerun to resume.'
+                    _recordOpenReviewDownload(driver, link, this_save_path, reason, sourceUrl=sourceUrl)
+                    raise _OpenReviewAccessBlocked(reason) from exc
                 except (SystemExit, KeyboardInterrupt):
-                    _recordOpenReviewDownload(driver, link, this_save_path, 'Interrupted before completion')
+                    _recordOpenReviewDownload(driver, link, this_save_path, 'Interrupted before completion',
+                                              sourceUrl=sourceUrl)
                     raise
                 except Exception as e:
                     success_flag, err_msg = False, str(e)
@@ -1275,7 +1423,8 @@ def __download_papers_given_divs(driver, divs, save_dir, paper_postfix,
                           f'({round(size / 1024)} KB)')
                 else:
                     print(f'Error: {shorten_title(name)} - {err_msg}')
-                    _recordOpenReviewDownload(driver, link, this_save_path, err_msg or 'Download failed')
+                    _recordOpenReviewDownload(driver, link, this_save_path, err_msg or 'Download failed',
+                                              sourceUrl=sourceUrl)
                 # pace the interval between two download requests with the
                 # given time_step_in_seconds (randomly sampled 0.5t~1.5t,
                 # same as the requests path), to stay under the OpenReview
@@ -1646,9 +1795,7 @@ def _restoreOpenReviewPage(
     try:
         if reloadPage:
             driver.get(baseUrl)
-            wait_until_pass_challenge(driver)
-            WebDriverWait(driver, 20).until(
-                EC.presence_of_element_located((By.ID, 'notes')), message='Conference notes did not reload')
+            wait_until_pass_challenge(driver, requireAcceptedTabs=layout.groupMode == 'accepted')
         link = _findGroupLink(driver, panelId)
         if link is not None:
             driver.execute_script('arguments[0].click()', link)
@@ -1829,20 +1976,20 @@ def retry_failed_downloads(time_step_in_seconds=30, proxy_ip_port=None, browserD
             sourceUrl = row.get('source_url', '')
             if not isinstance(sourceUrl, str) or urllib.parse.urlparse(sourceUrl).scheme not in ('http', 'https'):
                 raise ValueError('The pending paper has no valid conference URL; rerun its conference entry point.')
-            if driver.current_url != sourceUrl:
-                driver.get(sourceUrl)
-                wait_until_pass_challenge(driver)
             try:
+                if driver.current_url != sourceUrl:
+                    driver.get(sourceUrl)
+                    wait_until_pass_challenge(driver)
                 success, error = _download_pdf_via_browser(driver, url, savePath)
             except BaseException as exc:
                 reason = str(exc) or type(exc).__name__
-                _recordOpenReviewDownload(driver, url, savePath, reason)
+                _recordOpenReviewDownload(driver, url, savePath, reason, sourceUrl=sourceUrl)
                 errors.append((os.path.basename(savePath), url, reason))
                 raise
             if success:
                 resolved += 1
             else:
-                _recordOpenReviewDownload(driver, url, savePath, error or 'Download failed')
+                _recordOpenReviewDownload(driver, url, savePath, error or 'Download failed', sourceUrl=sourceUrl)
                 errors.append((os.path.basename(savePath), url, error))
             _sleepOpenReview(time_step_in_seconds)
     finally:
@@ -1896,8 +2043,7 @@ def _downloadOpenReviewPapers(
     errors = []
     try:
         driver.get(baseUrl)
-        wait_until_pass_challenge(driver)
-        WebDriverWait(driver, 20).until(EC.presence_of_element_located((By.ID, 'notes')))
+        wait_until_pass_challenge(driver, requireAcceptedTabs=layout.groupMode == 'accepted')
         groups = _resolveOpenReviewGroups(driver, layout, saveDir, groupId, downloadGroups)
         for group in groups:
             if graceful_exit.is_stop_requested():

@@ -174,7 +174,7 @@ def download_from_csv(
 
 
 if __name__ == '__main__':
-    year = 2024
+    year = 2026
     # total_paper_number = 1899
     # total_paper_number = save_csv(year)
     # download_from_csv(
@@ -189,9 +189,9 @@ if __name__ == '__main__':
         year=year,
         base_url=f'https://openreview.net/group?id=NeurIPS.cc/'
                  f'{year}/Conference',
-        time_step_in_seconds=10,
+        time_step_in_seconds=30,
         # download_groups=['poster'],
-        downloader='IDM')
+        downloader=None)
     # move_main_and_supplement_2_one_directory(
     #     main_path=rf'F:\workspace\python3_ws\paper_downloader-master\NIPS_{year}\main_paper',
     #     supplement_path=rf'F:\workspace\python3_ws\paper_downloader-master\NIPS_{year}\supplement',

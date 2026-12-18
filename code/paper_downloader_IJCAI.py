@@ -37,13 +37,16 @@ def save_csv(year):
         fieldnames = ['title', 'main link', 'group']
         writer = csv.DictWriter(csvfile, fieldnames=fieldnames)
         writer.writeheader()
+        # Canonical host is ijcai.org (www redirects with 301). Do not set a
+        # custom Host header: urllib keeps it across redirects and that causes
+        # an infinite www <-> apex redirect loop (HTTPError 301).
         if year >= 2003:
-            init_urls = [f'https://www.ijcai.org/proceedings/{year}/']
+            init_urls = [f'https://ijcai.org/proceedings/{year}/']
         elif year >= 1977:
-            init_urls = [f'https://www.ijcai.org/Proceedings/{year}-1/',
-                         f'https://www.ijcai.org/Proceedings/{year}-2/']
+            init_urls = [f'https://ijcai.org/Proceedings/{year}-1/',
+                         f'https://ijcai.org/Proceedings/{year}-2/']
         elif year >= 1969:
-            init_urls = [f'https://www.ijcai.org/Proceedings/{year}/']
+            init_urls = [f'https://ijcai.org/Proceedings/{year}/']
         else:
             raise ValueError('invalid year!')
         error_log = []
@@ -78,9 +81,7 @@ def save_csv(year):
         ]
         headers = {
             'User-Agent': user_agents[-1],
-            'Host': 'www.ijcai.org',
-            'Referer': "https://www.ijcai.org",
-            'GET': init_urls[0]
+            'Referer': 'https://ijcai.org',
         }
         if len(init_urls) == 1:
             data_file_pathname = os.path.join(
@@ -122,6 +123,9 @@ def save_csv(year):
         for content in contents:
             soup = BeautifulSoup(content, 'html5lib')
             if year >= 2017:
+                # Site layout evolved: title used to be div.title with PDF under
+                # div.details; newer pages use a.title and PDF under
+                # div.paper-row__actions.
                 pbar = tqdm(soup.find_all('div', {'class': 'section_title'}))
                 for section in pbar:
                     this_group = slugify(section.text)
@@ -129,36 +133,37 @@ def save_csv(year):
                         'div', {'class': ['paper_wrapper', 'subsection_title']})
                     sub_group = ''
                     for paper in papers:
-                        if 'subsection_title' == paper.get('class')[0]:
+                        classes = paper.get('class') or []
+                        if 'subsection_title' in classes:
                             sub_group = slugify(paper.text)
                             continue
+                        title_node = paper.find(class_='title')
+                        if title_node is None:
+                            continue
                         paper_index += 1
-                        is_get_link = False
-                        title = slugify(
-                            paper.find('div', {'class': 'title'}).text)
+                        title = slugify(title_node.get_text())
                         pbar.set_description(
                             f'downloading paper {paper_index}: {shorten_title(title)}')
-                        for a in paper.find(
-                                'div', {'class': 'details'}).find_all('a'):
-                            if 'PDF' == a.text:
+                        is_get_link = False
+                        link = 'error'
+                        for a in paper.find_all('a'):
+                            if a.get_text(strip=True) == 'PDF':
                                 link = urllib.parse.urljoin(
                                     init_urls[0], a.get('href'))
                                 is_get_link = True
                                 break
+                        group = (this_group + '--' + sub_group
+                                 if sub_group != '' else this_group)
                         if is_get_link:
                             paper_dict = {'title': title,
                                           'main link': link,
-                                          'group': this_group + '--' +
-                                                   sub_group if
-                                          sub_group != '' else this_group}
+                                          'group': group}
                         else:
                             paper_dict = {'title': title,
                                           'main link': 'error',
-                                          'group': this_group + '--' +
-                                                   sub_group if
-                                          sub_group != '' else this_group}
+                                          'group': group}
                             print(f'get link for {title}_{year} failed!')
-                            error_log.apend(title, 'no link')
+                            error_log.append((title, 'no link'))
                         writer.writerow(paper_dict)
             elif year in [2016]:  # no group
                 papers_bar = tqdm(soup.find_all('p'))
@@ -172,7 +177,7 @@ def save_csv(year):
                         is_get_link = False
                         for a in all_as:
                             if 'PDF' == a.text:
-                                link = 'https://www.ijcai.org' + a.get('href')
+                                link = 'https://ijcai.org' + a.get('href')
                                 is_get_link = True
                                 break
                         if is_get_link:
@@ -209,7 +214,7 @@ def save_csv(year):
                                 is_get_link = False
                                 for a in all_as:
                                     if 'PDF' == a.text:
-                                        link = 'https://www.ijcai.org' + \
+                                        link = 'https://ijcai.org' + \
                                                a.get('href')
                                         is_get_link = True
                                         break
@@ -301,7 +306,7 @@ def save_csv(year):
                 div_content = soup.find('div', {'id': 'content'})
                 papers_bar = tqdm(div_content.find_all(['p']))
                 this_group = ''
-                base_url = 'https://www.ijcai.org'
+                base_url = 'https://ijcai.org'
                 for paper in papers_bar:
                     try:
                         this_group = slugify(paper.b.text)
@@ -501,12 +506,12 @@ if __name__ == '__main__':
     #     # time.sleep(2)
     #     download_from_csv(year, save_dir=f'..\\IJCAI_{year}',
     #     time_step_in_seconds=1)
-    year = 2026
-    total_paper_number = 972
-    # total_paper_number = save_csv(year)
+    year = 2022
+    # total_paper_number = 972
+    total_paper_number = save_csv(year)
     download_from_csv(
         year,
-        save_dir=fr'E:\IJCAI_{year}',
+        save_dir=fr'D:\IJCAI_{year}',
         time_step_in_seconds=20,
         total_paper_number=total_paper_number,
         downloader='IDM')
